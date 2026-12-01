@@ -1,0 +1,506 @@
+import 'package:flutter/material.dart';
+
+import '../app/icons.dart';
+import '../app/theme.dart';
+import '../data/app_state.dart';
+import '../data/models.dart';
+
+/// White rounded card.
+class AppCard extends StatelessWidget {
+  const AppCard({super.key, required this.child, this.padding = const EdgeInsets.all(16), this.radius = 20, this.color = AppColors.surface, this.onTap, this.border});
+
+  final Widget child;
+  final EdgeInsetsGeometry padding;
+  final double radius;
+  final Color color;
+  final VoidCallback? onTap;
+  final BoxBorder? border;
+
+  @override
+  Widget build(BuildContext context) {
+    final shape = BorderRadius.circular(radius);
+    final content = Ink(
+      decoration: BoxDecoration(color: color, borderRadius: shape, border: border),
+      child: Padding(padding: padding, child: child),
+    );
+    if (onTap == null) return Material(color: Colors.transparent, child: content);
+    return Material(color: Colors.transparent, child: InkWell(borderRadius: shape, onTap: onTap, child: content));
+  }
+}
+
+/// Colored rounded square holding an icon.
+class IconTile extends StatelessWidget {
+  const IconTile({super.key, required this.icon, required this.bg, required this.fg, this.size = 44, this.radius = 14, this.iconSize = 20});
+
+  IconTile.category(Category c, {super.key, this.size = 44, this.radius = 14, this.iconSize = 20})
+      : icon = c.icon,
+        bg = c.bg,
+        fg = c.fg;
+
+  final String icon;
+  final Color bg;
+  final Color fg;
+  final double size;
+  final double radius;
+  final double iconSize;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        width: size,
+        height: size,
+        decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(radius)),
+        alignment: Alignment.center,
+        child: AppIcon(icon, size: iconSize, color: fg),
+      );
+}
+
+/// Square icon button (44×44, radius 14) used in headers.
+class SquareIconButton extends StatelessWidget {
+  const SquareIconButton({super.key, required this.icon, required this.label, required this.onTap, this.bg = AppColors.surface, this.fg = AppColors.navy, this.badge = false, this.iconSize = 20, this.strokeWidth = 1.8});
+
+  final String icon;
+  final String label;
+  final VoidCallback? onTap;
+  final Color bg;
+  final Color fg;
+  final bool badge;
+  final double iconSize;
+  final double strokeWidth;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      label: label,
+      child: Material(
+        color: bg,
+        borderRadius: BorderRadius.circular(14),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(14),
+          onTap: onTap,
+          child: SizedBox(
+            width: 44,
+            height: 44,
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                AppIcon(icon, size: iconSize, color: fg, strokeWidth: strokeWidth),
+                if (badge)
+                  Positioned(
+                    top: 10,
+                    right: 11,
+                    child: Container(
+                      width: 10,
+                      height: 10,
+                      decoration: BoxDecoration(color: AppColors.badge, shape: BoxShape.circle, border: Border.all(color: Colors.white, width: 2)),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Sub-screen header: back button, centered title, optional trailing widget.
+class BackHeader extends StatelessWidget {
+  const BackHeader({super.key, required this.title, this.trailing, this.onBack, this.closeIcon = false, this.backBg = AppColors.surface});
+
+  final String title;
+  final Widget? trailing;
+  final VoidCallback? onBack;
+  final bool closeIcon;
+  final Color backBg;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        SquareIconButton(
+          icon: closeIcon ? AppIcons.close : AppIcons.chevronLeft,
+          label: closeIcon ? 'Fermer' : 'Retour',
+          bg: backBg,
+          strokeWidth: 2,
+          onTap: onBack ?? () => Navigator.of(context).maybePop(),
+        ),
+        Expanded(child: Text(title, textAlign: TextAlign.center, style: ts(17, weight: FontWeight.w700))),
+        SizedBox(width: 44, child: trailing),
+      ],
+    );
+  }
+}
+
+/// Large page title (Budgets, Épargne, Statistiques).
+class PageTitle extends StatelessWidget {
+  const PageTitle(this.text, {super.key, this.action});
+  final String text;
+  final Widget? action;
+
+  @override
+  Widget build(BuildContext context) => Row(
+        children: [
+          Expanded(child: Text(text, style: ts(28, weight: FontWeight.w800, letterSpacing: -0.5))),
+          ?action,
+        ],
+      );
+}
+
+/// Rounded progress track.
+class ProgressTrack extends StatelessWidget {
+  const ProgressTrack({super.key, required this.value, required this.color, this.height = 8, this.trackColor = AppColors.track, this.marker});
+
+  final double value;
+  final Color color;
+  final double height;
+  final Color trackColor;
+
+  /// Optional vertical marker position (0–1), e.g. "repère du jour".
+  final double? marker;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(builder: (context, c) {
+      final w = c.maxWidth;
+      return SizedBox(
+        height: marker == null ? height : height + 8,
+        child: Stack(
+          clipBehavior: Clip.none,
+          alignment: Alignment.centerLeft,
+          children: [
+            Container(height: height, decoration: BoxDecoration(color: trackColor, borderRadius: BorderRadius.circular(999))),
+            TweenAnimationBuilder<double>(
+              tween: Tween(end: value.clamp(0, 1)),
+              duration: const Duration(milliseconds: 450),
+              curve: Curves.easeOutCubic,
+              builder: (_, v, _) => Container(width: w * v, height: height, decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(999))),
+            ),
+            if (marker != null)
+              Positioned(
+                left: w * marker!.clamp(0, 1) - 1,
+                top: 0,
+                bottom: 0,
+                child: Container(width: 2, decoration: BoxDecoration(color: AppColors.ink, borderRadius: BorderRadius.circular(2))),
+              ),
+          ],
+        ),
+      );
+    });
+  }
+}
+
+/// Pill-shaped toggle chip (filters, thresholds).
+class PillChip extends StatelessWidget {
+  const PillChip({super.key, required this.label, required this.selected, required this.onTap, this.leading, this.trailing, this.radius = 999, this.height = 40, this.activeColor = AppColors.navy});
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+  final Widget? leading;
+  final Widget? trailing;
+  final double radius;
+  final double height;
+  final Color activeColor;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: Material(
+        color: selected ? activeColor : AppColors.surface,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(radius), side: BorderSide(color: selected ? activeColor : AppColors.border)),
+        child: InkWell(
+          customBorder: RoundedRectangleBorder(borderRadius: BorderRadius.circular(radius)),
+          onTap: onTap,
+          child: Container(
+            height: height,
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            alignment: Alignment.center,
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              if (leading != null) ...[leading!, const SizedBox(width: 6)],
+              Text(label, style: ts(13, weight: FontWeight.w600, color: selected ? Colors.white : AppColors.slate, tabular: true)),
+              if (trailing != null) ...[const SizedBox(width: 6), trailing!],
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Segmented control (Dépense/Revenu, Semaine/Mois/Année).
+class Segmented<T> extends StatelessWidget {
+  const Segmented({super.key, required this.items, required this.value, required this.onChanged, this.bg = AppColors.background, this.selectedColor = AppColors.navy});
+
+  final List<(T, String)> items;
+  final T value;
+  final ValueChanged<T> onChanged;
+  final Color bg;
+  final Color selectedColor;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(16)),
+      child: Row(children: [
+        for (final (v, label) in items)
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 2),
+              child: Semantics(
+                button: true,
+                selected: v == value,
+                child: GestureDetector(
+                  onTap: () => onChanged(v),
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 200),
+                    height: 40,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: v == value ? Colors.white : Colors.transparent,
+                      borderRadius: BorderRadius.circular(12),
+                      boxShadow: v == value ? const [BoxShadow(color: Color(0x1F0F1B2D), blurRadius: 3, offset: Offset(0, 1))] : null,
+                    ),
+                    child: Text(label, style: ts(14, weight: FontWeight.w700, color: v == value ? selectedColor : AppColors.muted)),
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ]),
+    );
+  }
+}
+
+/// iOS-like switch from the mockups (52×32, teal when on).
+class AppSwitch extends StatelessWidget {
+  const AppSwitch({super.key, required this.value, required this.onChanged, required this.label});
+
+  final bool value;
+  final ValueChanged<bool> onChanged;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      toggled: value,
+      label: label,
+      child: GestureDetector(
+        onTap: () => onChanged(!value),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          width: 52,
+          height: 32,
+          padding: const EdgeInsets.all(3),
+          decoration: BoxDecoration(color: value ? AppColors.teal : AppColors.chartIdle, borderRadius: BorderRadius.circular(999)),
+          child: AnimatedAlign(
+            duration: const Duration(milliseconds: 180),
+            alignment: value ? Alignment.centerRight : Alignment.centerLeft,
+            child: Container(
+              width: 26,
+              height: 26,
+              decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle, boxShadow: [BoxShadow(color: Color(0x330F1B2D), blurRadius: 3, offset: Offset(0, 1))]),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Primary full-width button (52 px, navy).
+class PrimaryButton extends StatelessWidget {
+  const PrimaryButton({super.key, required this.label, required this.onTap, this.icon, this.color = AppColors.navy, this.fg = Colors.white, this.outlined = false});
+
+  final String label;
+  final VoidCallback? onTap;
+  final String? icon;
+  final Color color;
+  final Color fg;
+  final bool outlined;
+
+  @override
+  Widget build(BuildContext context) {
+    final enabled = onTap != null;
+    return Material(
+      color: outlined ? AppColors.surface : (enabled ? color : color.withValues(alpha: 0.4)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: outlined ? const BorderSide(color: AppColors.border) : BorderSide.none),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: onTap,
+        child: SizedBox(
+          height: 52,
+          child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+            if (icon != null) ...[AppIcon(icon!, size: 20, color: fg, strokeWidth: 2.2), const SizedBox(width: 8)],
+            Flexible(child: Text(label, overflow: TextOverflow.ellipsis, style: ts(16, weight: FontWeight.w700, color: fg))),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
+/// Amount followed by a smaller "FCFA" unit.
+class Amount extends StatelessWidget {
+  const Amount(this.value, {super.key, required this.size, this.unitSize, this.color = AppColors.ink, this.weight = FontWeight.w800, this.letterSpacing = 0});
+
+  final String value;
+  final double size;
+  final double? unitSize;
+  final Color color;
+  final FontWeight weight;
+  final double letterSpacing;
+
+  @override
+  Widget build(BuildContext context) {
+    return Text.rich(
+      TextSpan(children: [
+        TextSpan(text: value, style: ts(size, weight: weight, color: color, letterSpacing: letterSpacing, tabular: true, height: 1.1)),
+        TextSpan(text: ' FCFA', style: ts(unitSize ?? size / 2, weight: FontWeight.w700, color: color, tabular: true)),
+      ]),
+      maxLines: 1,
+      softWrap: false,
+    );
+  }
+}
+
+/// One operation row (icon, label, category line, amount).
+class TransactionTile extends StatelessWidget {
+  const TransactionTile({super.key, required this.icon, required this.title, required this.subtitle, required this.amount, required this.amountColor, this.pending = false, this.iconSize = 44, this.compact = false});
+
+  final IconTile icon;
+  final String title;
+  final String subtitle;
+  final String amount;
+  final Color amountColor;
+  final bool pending;
+  final double iconSize;
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: EdgeInsets.symmetric(vertical: 10, horizontal: compact ? 0 : 4),
+      child: Row(children: [
+        icon,
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(compact ? 14 : 15, weight: FontWeight.w600)),
+            const SizedBox(height: 2),
+            Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(12, color: AppColors.muted)),
+            if (pending) ...[const SizedBox(height: 4), const PendingBadge()],
+          ]),
+        ),
+        const SizedBox(width: 8),
+        Text(amount, style: ts(compact ? 14 : 15, weight: FontWeight.w700, color: amountColor, tabular: true)),
+      ]),
+    );
+  }
+}
+
+class PendingBadge extends StatelessWidget {
+  const PendingBadge({super.key});
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+        decoration: BoxDecoration(color: const Color(0xFFFFF1DC), borderRadius: BorderRadius.circular(999)),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          const AppIcon(AppIcons.cloudWarn, size: 12, color: Color(0xFF7A3E05), strokeWidth: 2),
+          const SizedBox(width: 4),
+          Flexible(child: Text('En attente de synchro', maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(11, weight: FontWeight.w600, color: const Color(0xFF7A3E05)))),
+        ]),
+      );
+}
+
+/// Light teal "insight" panel with a bulb icon.
+class InsightCard extends StatelessWidget {
+  const InsightCard(this.text, {super.key});
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(color: AppColors.tealSoft, borderRadius: BorderRadius.circular(20)),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const IconTile(icon: AppIcons.bulb, bg: Colors.white, fg: AppColors.teal, size: 36, radius: 12, iconSize: 18),
+          const SizedBox(width: 12),
+          Expanded(child: Text(text, style: ts(14, color: AppColors.tealInk, height: 1.45))),
+        ]),
+      );
+}
+
+/// Card-like link row with chevron (e.g. "Bilan d’octobre disponible").
+class LinkCard extends StatelessWidget {
+  const LinkCard({super.key, required this.icon, required this.title, required this.subtitle, required this.onTap, this.bg = AppColors.surface, this.titleColor = AppColors.ink, this.subtitleColor = AppColors.muted, this.chevronColor = AppColors.muted});
+
+  final IconTile icon;
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
+  final Color bg;
+  final Color titleColor;
+  final Color subtitleColor;
+  final Color chevronColor;
+
+  @override
+  Widget build(BuildContext context) => AppCard(
+        color: bg,
+        onTap: onTap,
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        child: Row(children: [
+          icon,
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(title, style: ts(14, weight: FontWeight.w700, color: titleColor)),
+              const SizedBox(height: 2),
+              Text(subtitle, style: ts(12, color: subtitleColor, tabular: true)),
+            ]),
+          ),
+          const SizedBox(width: 8),
+          AppIcon(AppIcons.chevronRight, size: 18, color: chevronColor, strokeWidth: 2),
+        ]),
+      );
+}
+
+Color levelColor(BudgetLevel level) => switch (level) {
+      BudgetLevel.over => AppColors.over,
+      BudgetLevel.warn90 => AppColors.warn90,
+      BudgetLevel.warn70 => AppColors.warn70,
+      BudgetLevel.fixedPaid => AppColors.fixed,
+      BudgetLevel.ok => AppColors.ok,
+    };
+
+Color levelTextColor(BudgetLevel level) => switch (level) {
+      BudgetLevel.over => AppColors.negative,
+      BudgetLevel.warn90 => AppColors.warn90Text,
+      BudgetLevel.warn70 => AppColors.warn70Text,
+      BudgetLevel.fixedPaid => AppColors.muted,
+      BudgetLevel.ok => AppColors.okText,
+    };
+
+/// Scrollable page body with the mockup paddings.
+class PageScroll extends StatelessWidget {
+  const PageScroll({super.key, required this.children, this.gap = 16, this.bottom = 32});
+  final List<Widget> children;
+  final double gap;
+  final double bottom;
+
+  @override
+  Widget build(BuildContext context) {
+    return SafeArea(
+      bottom: false,
+      child: ListView.separated(
+        padding: EdgeInsets.fromLTRB(20, 12, 20, bottom),
+        itemCount: children.length,
+        separatorBuilder: (_, _) => SizedBox(height: gap),
+        itemBuilder: (_, i) => children[i],
+      ),
+    );
+  }
+}

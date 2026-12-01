@@ -1,0 +1,180 @@
+import 'package:flutter/material.dart';
+
+import '../app/format.dart';
+import '../app/icons.dart';
+import '../app/theme.dart';
+import '../data/app_state.dart';
+import '../widgets/common.dart';
+
+/// 9 · Définir le budget — budget global et plafonds par catégorie (spec 3.1).
+class BudgetEditScreen extends StatefulWidget {
+  const BudgetEditScreen({super.key});
+
+  @override
+  State<BudgetEditScreen> createState() => _BudgetEditScreenState();
+}
+
+class _BudgetEditScreenState extends State<BudgetEditScreen> {
+  late int _global;
+  late Map<String, int> _caps;
+  late bool _repeat;
+  bool _init = false;
+
+  static const _step = 5000;
+  static const _globalStep = 10000;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_init) return;
+    final s = AppScope.read(context);
+    _global = s.globalBudget;
+    _caps = Map.of(s.caps);
+    _repeat = s.repeatBudget;
+    _init = true;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AppScope.of(context);
+    final alloc = _caps.values.fold(0, (a, b) => a + b);
+    final left = _global - alloc;
+    final (leftLabel, leftColor) = left == 0
+        ? ('Tout est réparti', AppColors.heroBar)
+        : left > 0
+            ? ('Reste ${fmt(left)} à répartir', const Color(0xFFFFD08A))
+            : ('Dépasse de ${fmt(left)}', const Color(0xFFFFB4A6));
+    final cats = s.expenseCategories;
+
+    return Scaffold(
+      body: SafeArea(
+        bottom: false,
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+          children: [
+            BackHeader(title: 'Budget ${s.ofMonth(s.month)}'),
+            const SizedBox(height: 14),
+            Container(
+              padding: const EdgeInsets.all(20),
+              decoration: BoxDecoration(color: AppColors.navy, borderRadius: BorderRadius.circular(26)),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Text('Budget global du mois', style: ts(13, weight: FontWeight.w500, color: AppColors.heroMuted)),
+                const SizedBox(height: 14),
+                Row(children: [
+                  _StepButton(icon: AppIcons.minusLine, label: 'Diminuer le budget global de 10 000 FCFA', dark: true, onTap: () => setState(() => _global = (_global - _globalStep).clamp(0, 1 << 31))),
+                  Expanded(child: Center(child: FittedBox(fit: BoxFit.scaleDown, child: Amount(fmt(_global), size: 34, unitSize: 16, color: Colors.white, letterSpacing: -1)))),
+                  _StepButton(icon: AppIcons.plus, label: 'Augmenter le budget global de 10 000 FCFA', dark: true, onTap: () => setState(() => _global += _globalStep)),
+                ]),
+                const SizedBox(height: 14),
+                Text('Revenus du mois : ${fmt(s.income)} FCFA · non budgété : ${fmtSigned(s.income - _global)} FCFA',
+                    textAlign: TextAlign.center, style: ts(12, color: AppColors.heroMuted, tabular: true)),
+                const SizedBox(height: 14),
+                ProgressTrack(value: _global == 0 ? 0 : alloc / _global, color: leftColor, height: 10, trackColor: Colors.white.withValues(alpha: 0.14)),
+                const SizedBox(height: 8),
+                Row(children: [
+                  Expanded(
+                    child: Text.rich(TextSpan(style: ts(12, color: AppColors.heroMuted, tabular: true), children: [
+                      const TextSpan(text: 'Réparti : '),
+                      TextSpan(text: '${fmt(alloc)} FCFA', style: ts(12, weight: FontWeight.w700, color: Colors.white, tabular: true)),
+                    ])),
+                  ),
+                  Text(leftLabel, style: ts(12, weight: FontWeight.w700, color: leftColor, tabular: true)),
+                ]),
+              ]),
+            ),
+            const SizedBox(height: 18),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              child: Row(children: [
+                Expanded(child: Text('Plafonds par catégorie', style: ts(16, weight: FontWeight.w700))),
+                Text('pas de 5 000', style: ts(12, weight: FontWeight.w600, color: AppColors.muted)),
+              ]),
+            ),
+            const SizedBox(height: 10),
+            AppCard(
+              radius: 22,
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+              child: Column(children: [
+                for (var i = 0; i < cats.length; i++)
+                  Container(
+                    padding: const EdgeInsets.symmetric(vertical: 10),
+                    decoration: BoxDecoration(border: i == cats.length - 1 ? null : const Border(bottom: BorderSide(color: AppColors.hairline))),
+                    child: Row(children: [
+                      IconTile.category(cats[i], size: 36, radius: 11, iconSize: 18),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text(cats[i].name, style: ts(14, weight: FontWeight.w600, height: 1.25)),
+                          Text('Réalisé ${fmt(s.spentIn(cats[i].id))}', style: ts(11, color: AppColors.muted, tabular: true)),
+                        ]),
+                      ),
+                      _StepButton(icon: AppIcons.minusLine, label: 'Diminuer ${cats[i].name}', onTap: () => setState(() => _caps[cats[i].id] = ((_caps[cats[i].id] ?? 0) - _step).clamp(0, 1 << 31))),
+                      SizedBox(width: 74, child: Text(fmt(_caps[cats[i].id] ?? 0), textAlign: TextAlign.center, style: ts(14, weight: FontWeight.w700, tabular: true))),
+                      _StepButton(icon: AppIcons.plus, label: 'Augmenter ${cats[i].name}', onTap: () => setState(() => _caps[cats[i].id] = (_caps[cats[i].id] ?? 0) + _step)),
+                    ]),
+                  ),
+              ]),
+            ),
+            const SizedBox(height: 14),
+            AppCard(
+              radius: 22,
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+              child: Row(children: [
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text('Reconduire chaque mois', style: ts(14, weight: FontWeight.w700)),
+                    const SizedBox(height: 2),
+                    Text('Les mêmes plafonds seront proposés le mois prochain', style: ts(12, color: AppColors.muted)),
+                  ]),
+                ),
+                const SizedBox(width: 12),
+                AppSwitch(value: _repeat, label: 'Reconduire chaque mois', onChanged: (v) => setState(() => _repeat = v)),
+              ]),
+            ),
+          ],
+        ),
+      ),
+      bottomNavigationBar: Container(
+        padding: EdgeInsets.fromLTRB(20, 14, 20, 14 + MediaQuery.paddingOf(context).bottom),
+        decoration: const BoxDecoration(color: AppColors.surface, border: Border(top: BorderSide(color: AppColors.divider))),
+        child: PrimaryButton(
+          label: 'Enregistrer le budget',
+          icon: AppIcons.check,
+          onTap: () {
+            s.saveBudget(global: _global, caps: _caps, repeat: _repeat);
+            final messenger = ScaffoldMessenger.of(context);
+            Navigator.of(context).pop();
+            messenger.showSnackBar(SnackBar(content: Text('Budget enregistré : ${fcfa(_global)}')));
+          },
+        ),
+      ),
+    );
+  }
+}
+
+class _StepButton extends StatelessWidget {
+  const _StepButton({required this.icon, required this.label, required this.onTap, this.dark = false});
+  final String icon;
+  final String label;
+  final VoidCallback onTap;
+  final bool dark;
+
+  @override
+  Widget build(BuildContext context) {
+    final size = dark ? 40.0 : 36.0;
+    return Semantics(
+      button: true,
+      label: label,
+      excludeSemantics: true,
+      child: Material(
+        color: dark ? Colors.white.withValues(alpha: 0.12) : AppColors.background,
+        borderRadius: BorderRadius.circular(dark ? 12 : 10),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(dark ? 12 : 10),
+          onTap: onTap,
+          child: SizedBox(width: size, height: size, child: Center(child: AppIcon(icon, size: dark ? 18 : 16, color: dark ? Colors.white : AppColors.navy, strokeWidth: 2.2))),
+        ),
+      ),
+    );
+  }
+}

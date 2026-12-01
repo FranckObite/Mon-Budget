@@ -1,0 +1,182 @@
+import 'package:flutter/material.dart';
+
+import '../app/format.dart';
+import '../app/icons.dart';
+import '../app/router.dart';
+import '../app/theme.dart';
+import '../data/app_state.dart';
+import '../data/models.dart';
+import '../widgets/common.dart';
+import 'accueil_screen.dart';
+
+enum _TypeFilter { all, expense, income }
+
+/// 7 · Historique — toutes les opérations du mois (spec 3.5 « Historique financier »).
+class HistoriqueScreen extends StatefulWidget {
+  const HistoriqueScreen({super.key});
+
+  @override
+  State<HistoriqueScreen> createState() => _HistoriqueScreenState();
+}
+
+class _HistoriqueScreenState extends State<HistoriqueScreen> {
+  _TypeFilter _type = _TypeFilter.all;
+  String? _categoryId;
+  String _query = '';
+
+  Future<void> _pickCategory(AppState s) async {
+    final picked = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: AppColors.surface,
+      showDragHandle: true,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      builder: (context) => SafeArea(
+        child: ListView(shrinkWrap: true, padding: const EdgeInsets.fromLTRB(16, 0, 16, 16), children: [
+          ListTile(title: Text('Toutes les catégories', style: ts(15, weight: FontWeight.w700)), onTap: () => Navigator.pop(context, '')),
+          for (final c in [...s.expenseCategories, ...s.incomeCategories])
+            ListTile(
+              leading: IconTile.category(c, size: 36, radius: 11, iconSize: 18),
+              title: Text(c.name, style: ts(14, weight: FontWeight.w600)),
+              trailing: c.id == _categoryId ? const AppIcon(AppIcons.check, size: 18, color: AppColors.teal, strokeWidth: 2.2) : null,
+              onTap: () => Navigator.pop(context, c.id),
+            ),
+        ]),
+      ),
+    );
+    if (picked != null) setState(() => _categoryId = picked.isEmpty ? null : picked);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AppScope.of(context);
+    final q = _query.trim().toLowerCase();
+    final txs = s.monthTransactions().where((t) {
+      if (_type == _TypeFilter.expense && !t.isExpense) return false;
+      if (_type == _TypeFilter.income && t.isExpense) return false;
+      if (_categoryId != null && t.categoryId != _categoryId) return false;
+      if (q.isNotEmpty) {
+        final hay = '${t.label} ${t.note} ${s.category(t.categoryId).name}'.toLowerCase();
+        if (!hay.contains(q)) return false;
+      }
+      return true;
+    }).toList();
+    final days = <DateTime, List<Transaction>>{};
+    for (final t in txs) {
+      (days[dayOnly(t.date)] ??= []).add(t);
+    }
+
+    return Scaffold(
+      body: SafeArea(
+        bottom: false,
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
+          children: [
+            BackHeader(
+              title: 'Historique',
+              trailing: SquareIconButton(icon: AppIcons.download, label: 'Exporter les transactions en CSV', onTap: () => Navigator.of(context).pushNamed(Routes.export)),
+            ),
+            const SizedBox(height: 14),
+            Container(
+              height: 46,
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              decoration: BoxDecoration(color: AppColors.surface, borderRadius: BorderRadius.circular(14)),
+              child: Row(children: [
+                const AppIcon(AppIcons.search, size: 18, color: AppColors.muted),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: TextField(
+                    style: ts(14),
+                    onChanged: (v) => setState(() => _query = v),
+                    textInputAction: TextInputAction.search,
+                    decoration: InputDecoration(
+                      isCollapsed: true,
+                      border: InputBorder.none,
+                      hintText: 'Rechercher une opération, une note…',
+                      hintStyle: ts(14, color: const Color(0xFF7A8799)),
+                    ),
+                  ),
+                ),
+              ]),
+            ),
+            const SizedBox(height: 14),
+            Row(children: [
+              Expanded(
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(children: [
+                    PillChip(label: 'Tout', height: 38, selected: _type == _TypeFilter.all, onTap: () => setState(() => _type = _TypeFilter.all)),
+                    const SizedBox(width: 8),
+                    PillChip(label: 'Dépenses', height: 38, selected: _type == _TypeFilter.expense, onTap: () => setState(() => _type = _TypeFilter.expense)),
+                    const SizedBox(width: 8),
+                    PillChip(label: 'Revenus', height: 38, selected: _type == _TypeFilter.income, onTap: () => setState(() => _type = _TypeFilter.income)),
+                  ]),
+                ),
+              ),
+              const SizedBox(width: 8),
+              PillChip(
+                label: _categoryId == null ? 'Catégorie' : s.category(_categoryId!).shortLabel,
+                height: 38,
+                selected: _categoryId != null,
+                trailing: AppIcon(AppIcons.chevronDown, size: 14, strokeWidth: 2, color: _categoryId != null ? Colors.white : AppColors.slate),
+                onTap: () => _pickCategory(s),
+              ),
+            ]),
+            const SizedBox(height: 14),
+            Container(
+              padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
+              decoration: BoxDecoration(color: AppColors.navy, borderRadius: BorderRadius.circular(22)),
+              child: Column(children: [
+                Text(monthLabel(s.year, s.month), style: ts(15, weight: FontWeight.w700, color: Colors.white)),
+                const SizedBox(height: 12),
+                Row(children: [
+                  _SummaryCell(label: 'Revenus', value: s.mask(fmtSigned(s.income)), color: AppColors.heroBar),
+                  _SummaryCell(label: 'Dépenses', value: s.mask(fmtSigned(-s.expense)), color: const Color(0xFFFFB4A6)),
+                  _SummaryCell(label: 'Solde', value: s.mask(fmtSigned(s.balance)), color: Colors.white),
+                ]),
+              ]),
+            ),
+            const SizedBox(height: 14),
+            if (days.isEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 40),
+                child: Text('Aucune opération ne correspond à votre recherche.', textAlign: TextAlign.center, style: ts(14, color: AppColors.muted)),
+              ),
+            for (final e in days.entries) ...[
+              AppCard(
+                radius: 22,
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4, bottom: 6),
+                    child: Row(children: [
+                      Expanded(child: Text(dayHeading(e.key, s.now), style: ts(12, weight: FontWeight.w600, color: AppColors.muted))),
+                      Text(s.mask(fcfaSigned(e.value.fold(0, (a, t) => a + t.signed))), style: ts(12, weight: FontWeight.w600, color: AppColors.muted, tabular: true)),
+                    ]),
+                  ),
+                  for (final t in e.value) TransactionRow(t, compact: true),
+                ]),
+              ),
+              const SizedBox(height: 14),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _SummaryCell extends StatelessWidget {
+  const _SummaryCell({required this.label, required this.value, required this.color});
+  final String label;
+  final String value;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => Expanded(
+        child: Column(children: [
+          Text(label, style: ts(11, color: AppColors.heroMuted)),
+          const SizedBox(height: 2),
+          FittedBox(fit: BoxFit.scaleDown, child: Text(value, style: ts(14, weight: FontWeight.w700, color: color, tabular: true))),
+        ]),
+      );
+}
