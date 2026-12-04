@@ -20,6 +20,7 @@ import '../widgets/bottom_nav.dart';
 abstract final class Routes {
   static const onboarding = '/bienvenue';
   static const connexion = '/connexion';
+  static const connexionEmail = '/connexion/email';
   static const home = '/';
   static const ajout = '/ajout';
   static const historique = '/historique';
@@ -38,7 +39,8 @@ abstract final class Routes {
   static Route<dynamic> onGenerate(RouteSettings s) {
     final Widget page = switch (s.name) {
       onboarding => const OnboardingScreen(),
-      connexion => ConnexionScreen(startInSignUp: s.arguments == true),
+      connexion => const ConnexionScreen(),
+      connexionEmail => EmailAuthScreen(signUp: s.arguments != false),
       ajout => const AjoutScreen(),
       historique => const HistoriqueScreen(),
       notifications => const NotificationsScreen(),

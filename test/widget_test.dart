@@ -9,6 +9,7 @@ import 'package:mon_budget/data/catalog.dart';
 import 'package:mon_budget/data/models.dart';
 import 'package:mon_budget/data/onboarding_prefs.dart';
 import 'package:mon_budget/main.dart';
+import 'package:mon_budget/widgets/common.dart';
 
 /// In-memory stand-in for Firestore that records every write.
 class FakeStore implements RemoteStore {
@@ -233,6 +234,9 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Votre nom'), findsOneWidget);
       expect(await OnboardingPrefs.seen(), isTrue);
+      await tester.tap(find.byWidgetPredicate((w) => w is SquareIconButton && w.label == 'Retour'));
+      await tester.pumpAndSettle();
+      expect(find.text('Continuer avec Google'), findsOneWidget, reason: 'back from the e-mail form returns to the choice');
     });
 
     testWidgets('onboarding: « Passer » opens sign-in', (tester) async {
@@ -316,6 +320,29 @@ void main() {
       expect(find.textContaining('© '), findsOneWidget);
       expect(find.textContaining('Développeur mobile Flutter'), findsOneWidget);
       expect(find.textContaining('Mon Budget'), findsWidgets);
+    });
+
+    testWidgets('sign-in: choice screen, then the e-mail form in both modes', (tester) async {
+      await pump(tester, Routes.connexion);
+      expect(find.text('Votre argent, enfin clair.'), findsOneWidget);
+      await tester.tap(find.text('Continuer avec l’e-mail'));
+      await tester.pumpAndSettle();
+      expect(find.text('Créez votre compte'), findsOneWidget);
+      expect(find.text('Votre nom'), findsOneWidget);
+      await tester.tap(find.text('Se connecter'));
+      await tester.pumpAndSettle();
+      expect(find.text('Bon retour !'), findsOneWidget);
+      expect(find.text('Votre nom'), findsNothing);
+      expect(find.text('Oublié ?'), findsOneWidget);
+      await tester.tap(find.text('Se connecter').first);
+      await tester.pumpAndSettle();
+      expect(find.text('Renseignez votre e-mail et votre mot de passe.'), findsOneWidget);
+      await tester.enterText(find.byType(TextField).at(0), 'awa@exemple.ci');
+      await tester.enterText(find.byType(TextField).at(1), 'secret1');
+      await tester.tap(find.widgetWithText(PrimaryButton, 'Se connecter'));
+      await tester.pumpAndSettle();
+      expect(find.text('Dernières opérations'), findsOneWidget, reason: 'demo mode opens the app');
+      expect(tester.takeException(), isNull);
     });
 
     testWidgets('home tabs', (tester) async {

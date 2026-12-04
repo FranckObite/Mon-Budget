@@ -68,9 +68,13 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   void _go(int i) => _pages.animateToPage(i, duration: const Duration(milliseconds: 320), curve: Curves.easeOutCubic);
 
+  /// Leaves the onboarding for the sign-in choice screen. « Créer mon compte
+  /// gratuit » goes one step further, to the e-mail sign-up form (back returns
+  /// to the choice screen, where Google is offered).
   void _finish({bool signUp = false}) {
     OnboardingPrefs.markSeen();
-    Navigator.of(context).pushReplacementNamed(Routes.connexion, arguments: signUp);
+    final navigator = Navigator.of(context)..pushReplacementNamed(Routes.connexion);
+    if (signUp) navigator.pushNamed(Routes.connexionEmail, arguments: true);
   }
 
   @override
