@@ -176,6 +176,22 @@ void main() {
       expect(s.expenseCategories.map((c) => c.name), contains('Mariage'));
     });
 
+    test('renaming keeps the operations and refuses taken names', () {
+      final store = FakeStore();
+      final s = newAccount(store);
+      final c = s.addCategory(name: 'Tontine', type: TxType.expense, icon: 'users', color: 'violet')!;
+      s.addCategory(name: 'Scolarité', type: TxType.expense, icon: 'school', color: 'amber');
+      s.addTransaction(type: TxType.expense, categoryId: c.id, amount: 10000, date: s.now, hasTime: true);
+      expect(s.updateCategory(c.id, name: 'Transport', icon: 'users', color: 'violet'), isNull);
+      expect(s.updateCategory(c.id, name: 'scolarité', icon: 'users', color: 'violet'), isNull);
+      expect(s.categoryNameProblem('Tontine', TxType.expense, renaming: c.id), isNull, reason: 'its own name');
+      final r = s.updateCategory(c.id, name: 'Tontine du quartier', icon: 'money', color: 'teal')!;
+      expect((r.id, r.name, r.iconKey, r.colorKey), (c.id, 'Tontine du quartier', 'money', 'teal'));
+      expect(s.category(s.allTransactions.first.categoryId).name, 'Tontine du quartier');
+      expect(s.spentIn(c.id), 10000);
+      expect(store.writes.last, 'category:Tontine du quartier:active');
+    });
+
     test('categories coming from Firestore are merged in', () {
       final store = FakeStore();
       final s = newAccount(store);
@@ -259,6 +275,39 @@ void main() {
       expect(tester.takeException(), isNull);
       final tile = find.ancestor(of: find.text('Tontine'), matching: find.byWidgetPredicate((w) => w is Semantics && w.properties.selected == true));
       expect(tile, findsOneWidget);
+    });
+
+    testWidgets('renaming a category asks for confirmation', (tester) async {
+      final s = AppState.demo();
+      s.addCategory(name: 'Tontine', type: TxType.expense, icon: 'users', color: 'violet');
+      tester.view.physicalSize = const Size(390 * 3, 844 * 3);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(MonBudgetApp(state: s, initialRoute: Routes.categories));
+      await tester.pumpAndSettle();
+      Future<void> rename(String to) async {
+        await tester.tap(find.byTooltip('Renommer Tontine'));
+        await tester.pumpAndSettle();
+        await tester.enterText(find.descendant(of: find.byType(BottomSheet), matching: find.byType(TextField)), to);
+        await tester.tap(find.text('Enregistrer'));
+        await tester.pumpAndSettle();
+        expect(find.text('Renommer la catégorie ?'), findsOneWidget);
+      }
+
+      await rename('Tontine famille');
+      await tester.tap(find.text('Annuler'));
+      await tester.pumpAndSettle();
+      expect(s.customCategories.single.name, 'Tontine', reason: 'cancelled');
+      await tester.tapAt(const Offset(195, 60)); // close the sheet
+      await tester.pumpAndSettle();
+
+      await rename('Tontine famille');
+      await tester.tap(find.text('Renommer'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(s.customCategories.single.name, 'Tontine famille');
+      expect(find.text('Tontine famille'), findsWidgets);
+      expect(find.byType(BottomSheet), findsNothing);
     });
 
     testWidgets('profile shows the version line and the copyright', (tester) async {

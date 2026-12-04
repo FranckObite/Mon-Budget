@@ -353,15 +353,17 @@ class AppState extends ChangeNotifier implements RemoteListener {
   /// Number of operations filed under [id] (all loaded history).
   int usesOf(String id) => _txs.where((t) => t.categoryId == id).length;
 
-  /// Why [name] can't be used for a new [type] category, or null if it can.
-  String? categoryNameProblem(String name, TxType type) {
+  /// Why [name] can't be used for a [type] category, or null if it can.
+  /// [renaming] is the id of the category being renamed (it doesn't clash with
+  /// itself and doesn't count against the limit).
+  String? categoryNameProblem(String name, TxType type, {String? renaming}) {
     final n = name.trim().toLowerCase();
     if (n.isEmpty) return 'Donnez un nom à la catégorie.';
     if (n.length > 24) return 'Nom trop long : 24 caractères au maximum.';
     final base = type == TxType.expense ? Catalog.expenseCategories : Catalog.incomeCategories;
-    final taken = [...base, ..._custom.where((c) => c.type == type && !c.archived)].any((c) => c.name.toLowerCase() == n || c.shortLabel.toLowerCase() == n);
+    final taken = [...base, ..._custom.where((c) => c.type == type && !c.archived && c.id != renaming)].any((c) => c.name.toLowerCase() == n || c.shortLabel.toLowerCase() == n);
     if (taken) return 'Cette catégorie existe déjà.';
-    if (activeCustomCount >= Catalog.maxCustomCategories) return 'Vous avez atteint ${Catalog.maxCustomCategories} catégories personnelles. Archivez-en une d’abord.';
+    if (renaming == null && activeCustomCount >= Catalog.maxCustomCategories) return 'Vous avez atteint ${Catalog.maxCustomCategories} catégories personnelles. Archivez-en une d’abord.';
     return null;
   }
 
@@ -373,6 +375,21 @@ class AppState extends ChangeNotifier implements RemoteListener {
     notifyListeners();
     _remote?.putCategory(c, isNew: true);
     return c;
+  }
+
+  /// Renames a personal category and/or changes its look. Its operations,
+  /// caps and stats follow (they refer to the category by id, not by name).
+  /// Returns null if [categoryNameProblem] objects to the new name.
+  Category? updateCategory(String id, {required String name, required String icon, required String color}) {
+    final i = _custom.indexWhere((c) => c.id == id);
+    if (i < 0) return null;
+    final c = _custom[i];
+    if (categoryNameProblem(name, c.type, renaming: id) != null) return null;
+    final updated = Catalog.customCategory(id: id, name: name.trim(), type: c.type, icon: icon, color: color, archived: c.archived);
+    _custom[i] = updated;
+    notifyListeners();
+    _remote?.putCategory(updated);
+    return updated;
   }
 
   /// Hides a personal category from the pickers. Its operations stay in the

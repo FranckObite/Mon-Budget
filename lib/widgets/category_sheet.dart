@@ -18,10 +18,24 @@ Future<Category?> showNewCategorySheet(BuildContext context, {TxType type = TxTy
   builder: (_) => _NewCategorySheet(type: type, lockType: lockType),
 );
 
+/// Opens the same form to rename [category] or change its look. A confirmation
+/// dialog is shown before saving. Resolves to the updated category, or null.
+Future<Category?> showEditCategorySheet(BuildContext context, Category category) => showModalBottomSheet<Category>(
+  context: context,
+  isScrollControlled: true,
+  backgroundColor: AppColors.surface,
+  showDragHandle: true,
+  shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+  builder: (_) => _NewCategorySheet(type: category.type, lockType: true, editing: category),
+);
+
 class _NewCategorySheet extends StatefulWidget {
-  const _NewCategorySheet({required this.type, required this.lockType});
+  const _NewCategorySheet({required this.type, required this.lockType, this.editing});
 
   final TxType type;
+
+  /// Category being modified (null when creating one).
+  final Category? editing;
 
   /// Hides the Dépense / Revenu switch (e.g. from the budget screen: expenses only).
   final bool lockType;
@@ -31,10 +45,10 @@ class _NewCategorySheet extends StatefulWidget {
 }
 
 class _NewCategorySheetState extends State<_NewCategorySheet> {
-  final _name = TextEditingController();
+  late final _name = TextEditingController(text: widget.editing?.name ?? '');
   late TxType _type = widget.type;
-  String _icon = 'users';
-  String _color = 'violet';
+  late String _icon = widget.editing?.iconKey ?? 'users';
+  late String _color = widget.editing?.colorKey ?? 'violet';
   String? _error;
 
   @override
@@ -51,9 +65,65 @@ class _NewCategorySheetState extends State<_NewCategorySheet> {
 
   void _save() {
     final s = AppScope.read(context);
-    final problem = s.categoryNameProblem(_name.text, _type);
+    final editing = widget.editing;
+    final problem = s.categoryNameProblem(_name.text, _type, renaming: editing?.id);
     if (problem != null) return setState(() => _error = problem);
+    if (editing != null) {
+      _confirmEdit(editing);
+      return;
+    }
     final c = s.addCategory(name: _name.text, type: _type, icon: _icon, color: _color);
+    Navigator.of(context).pop(c);
+  }
+
+  /// Asks for confirmation, then applies the rename / new look.
+  Future<void> _confirmEdit(Category old) async {
+    final name = _name.text.trim();
+    final renamed = name != old.name;
+    if (!renamed && _icon == old.iconKey && _color == old.colorKey) {
+      Navigator.of(context).pop();
+      return;
+    }
+    final s = AppScope.read(context);
+    final uses = s.usesOf(old.id);
+    final ops = uses == 0 ? 'Aucune opération n’est classée dans cette catégorie pour le moment.' : uses == 1 ? 'Son opération, son budget et ses statistiques suivront automatiquement.' : 'Ses $uses opérations, son budget et ses statistiques suivront automatiquement.';
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        backgroundColor: AppColors.surface,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+        title: Text(renamed ? 'Renommer la catégorie ?' : 'Enregistrer les modifications ?', style: ts(17, weight: FontWeight.w700)),
+        content: Text.rich(
+          TextSpan(
+            style: ts(14, color: AppColors.slate, height: 1.45),
+            children: [
+              if (renamed) ...[
+                const TextSpan(text: '« '),
+                TextSpan(text: old.name, style: ts(14, weight: FontWeight.w700, color: AppColors.ink)),
+                const TextSpan(text: ' » deviendra « '),
+                TextSpan(text: name, style: ts(14, weight: FontWeight.w700, color: AppColors.ink)),
+                const TextSpan(text: ' ».\n\n'),
+              ] else
+                const TextSpan(text: 'La nouvelle icône et la nouvelle couleur seront utilisées partout.\n\n'),
+              TextSpan(text: ops),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: Text('Annuler', style: ts(14, weight: FontWeight.w600, color: AppColors.slate)),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: Text(renamed ? 'Renommer' : 'Enregistrer', style: ts(14, weight: FontWeight.w700, color: AppColors.teal)),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    final c = s.updateCategory(old.id, name: name, icon: _icon, color: _color);
+    if (c == null) return setState(() => _error = s.categoryNameProblem(name, _type, renaming: old.id) ?? 'Modification impossible.');
     Navigator.of(context).pop(c);
   }
 
@@ -69,7 +139,7 @@ class _NewCategorySheetState extends State<_NewCategorySheet> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text('Nouvelle catégorie', style: ts(20, weight: FontWeight.w800)),
+            Text(widget.editing == null ? 'Nouvelle catégorie' : 'Modifier la catégorie', style: ts(20, weight: FontWeight.w800)),
             const SizedBox(height: 14),
             if (!widget.lockType) ...[
               Segmented<TxType>(
@@ -160,7 +230,7 @@ class _NewCategorySheetState extends State<_NewCategorySheet> {
               Text(_error!, style: ts(12, weight: FontWeight.w600, color: AppColors.negative)),
             ],
             const SizedBox(height: 18),
-            PrimaryButton(label: 'Créer la catégorie', icon: AppIcons.check, onTap: _save),
+            PrimaryButton(label: widget.editing == null ? 'Créer la catégorie' : 'Enregistrer', icon: AppIcons.check, onTap: _save),
           ],
         ),
       ),

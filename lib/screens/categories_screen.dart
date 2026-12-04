@@ -184,7 +184,18 @@ class _CategoryRow extends StatelessWidget {
                 ],
               ),
             ),
-            const SizedBox(width: 8),
+            if (!c.archived)
+              IconButton(
+                tooltip: 'Renommer ${c.name}',
+                onPressed: () async {
+                  final messenger = ScaffoldMessenger.of(context);
+                  final updated = await showEditCategorySheet(context, c);
+                  if (updated != null) messenger.showSnackBar(SnackBar(content: Text('Catégorie « ${updated.name} » enregistrée')));
+                },
+                style: IconButton.styleFrom(minimumSize: const Size(40, 40), backgroundColor: AppColors.background, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))),
+                icon: const AppIcon(AppIcons.pencil, size: 18, color: AppColors.navy),
+              ),
+            const SizedBox(width: 6),
             OutlinedButton(
               onPressed: toggle,
               style: OutlinedButton.styleFrom(
