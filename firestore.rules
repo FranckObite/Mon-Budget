@@ -23,9 +23,11 @@ service cloud.firestore {
       }
 
       // Monthly budgets (id "yyyy-mm") and savings goals.
+      // (Reads must not test request.resource: it is null on a read.)
       match /plans/{month} {
-        allow read, write: if isOwner(uid)
-          && (request.method == 'delete' || request.resource.data.global is int);
+        allow read, delete: if isOwner(uid);
+        allow create, update: if isOwner(uid)
+          && request.resource.data.global is int;
       }
 
       match /goals/{goalId} {

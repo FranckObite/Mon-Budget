@@ -183,6 +183,26 @@ void main() {
       expect(find.text('Votre nom'), findsNothing);
     });
 
+    testWidgets('budget: typing dialog can be cancelled or validated without error', (tester) async {
+      await pump(tester, Routes.budgetEdit);
+      final amount = find.descendant(of: find.byWidgetPredicate((w) => w is Semantics && w.properties.label == 'Saisir le budget global'), matching: find.byType(InkWell));
+      await tester.tap(amount);
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), '123');
+      await tester.tap(find.text('Annuler'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.byType(AlertDialog), findsNothing);
+
+      await tester.tap(amount);
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), '250000');
+      await tester.tap(find.text('Valider'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.textContaining('250\u00A0000'), findsWidgets);
+    });
+
     testWidgets('home tabs', (tester) async {
       await pump(tester, Routes.home);
       expect(find.text('Dernières opérations'), findsOneWidget);

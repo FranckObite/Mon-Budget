@@ -35,44 +35,8 @@ class _BudgetEditScreenState extends State<BudgetEditScreen> {
   }
 
   /// Lets the user type an amount instead of stepping to it.
-  Future<int?> _typeAmount(String title, int current) {
-    final c = TextEditingController(text: current == 0 ? '' : '$current');
-    return showDialog<int>(
-      context: context,
-      builder: (context) {
-        void done() => Navigator.of(context).pop(parseAmount(c.text) ?? 0);
-        return AlertDialog(
-          backgroundColor: AppColors.surface,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-          title: Text(title, style: ts(17, weight: FontWeight.w700)),
-          content: TextField(
-            controller: c,
-            autofocus: true,
-            keyboardType: TextInputType.number,
-            style: ts(18, weight: FontWeight.w700, tabular: true),
-            onSubmitted: (_) => done(),
-            decoration: fieldDecoration('0', suffixText: 'FCFA'),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(),
-              child: Text(
-                'Annuler',
-                style: ts(14, weight: FontWeight.w600, color: AppColors.slate),
-              ),
-            ),
-            TextButton(
-              onPressed: done,
-              child: Text(
-                'Valider',
-                style: ts(14, weight: FontWeight.w700, color: AppColors.teal),
-              ),
-            ),
-          ],
-        );
-      },
-    ).whenComplete(c.dispose);
-  }
+  Future<int?> _typeAmount(String title, int current) =>
+      showDialog<int>(context: context, builder: (_) => _AmountDialog(title: title, initial: current));
 
   @override
   Widget build(BuildContext context) {
@@ -321,6 +285,58 @@ class _StepButton extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Amount entry dialog. It owns its [TextEditingController] so the controller
+/// is disposed only once the dialog has fully closed (after its exit
+/// animation), never while the field is still on screen.
+class _AmountDialog extends StatefulWidget {
+  const _AmountDialog({required this.title, required this.initial});
+
+  final String title;
+  final int initial;
+
+  @override
+  State<_AmountDialog> createState() => _AmountDialogState();
+}
+
+class _AmountDialogState extends State<_AmountDialog> {
+  late final _c = TextEditingController(text: widget.initial == 0 ? '' : '${widget.initial}');
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  void _done() => Navigator.of(context).pop(parseAmount(_c.text) ?? 0);
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      backgroundColor: AppColors.surface,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+      title: Text(widget.title, style: ts(17, weight: FontWeight.w700)),
+      content: TextField(
+        controller: _c,
+        autofocus: true,
+        keyboardType: TextInputType.number,
+        style: ts(18, weight: FontWeight.w700, tabular: true),
+        onSubmitted: (_) => _done(),
+        decoration: fieldDecoration('0', suffixText: 'FCFA'),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text('Annuler', style: ts(14, weight: FontWeight.w600, color: AppColors.slate)),
+        ),
+        TextButton(
+          onPressed: _done,
+          child: Text('Valider', style: ts(14, weight: FontWeight.w700, color: AppColors.teal)),
+        ),
+      ],
     );
   }
 }
