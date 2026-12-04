@@ -6,6 +6,7 @@ import '../app/router.dart';
 import '../app/theme.dart';
 import '../data/app_state.dart';
 import '../data/auth_service.dart';
+import '../widgets/app_logo.dart';
 import '../widgets/common.dart';
 
 /// 6 · Connexion — authentification Firebase (spec 4, sécurité):
@@ -13,7 +14,10 @@ import '../widgets/common.dart';
 ///
 /// In demo mode (no [AuthService]) any filled form opens the app.
 class ConnexionScreen extends StatefulWidget {
-  const ConnexionScreen({super.key});
+  const ConnexionScreen({super.key, this.startInSignUp = false});
+
+  /// Opens on the sign-up form (from the onboarding's « Créer mon compte »).
+  final bool startInSignUp;
 
   @override
   State<ConnexionScreen> createState() => _ConnexionScreenState();
@@ -27,6 +31,12 @@ class _ConnexionScreenState extends State<ConnexionScreen> {
   bool _signUp = false;
   bool _busy = false;
   String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _signUp = widget.startInSignUp;
+  }
 
   @override
   void dispose() {
@@ -119,15 +129,7 @@ class _ConnexionScreenState extends State<ConnexionScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Center(
-                      child: Container(
-                        width: 72,
-                        height: 72,
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(color: AppColors.navy, borderRadius: BorderRadius.circular(22)),
-                        child: const AppIcon(AppIcons.wallet, size: 34, color: Colors.white),
-                      ),
-                    ),
+                    const Center(child: AppLogo(size: 72)),
                     const SizedBox(height: 14),
                     Text(
                       'Mon Budget',

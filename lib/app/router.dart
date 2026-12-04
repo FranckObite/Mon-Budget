@@ -11,11 +11,13 @@ import '../screens/epargne_screen.dart';
 import '../screens/export_screen.dart';
 import '../screens/historique_screen.dart';
 import '../screens/notifications_screen.dart';
+import '../screens/onboarding_screen.dart';
 import '../screens/profil_screen.dart';
 import '../screens/stats_screen.dart';
 import '../widgets/bottom_nav.dart';
 
 abstract final class Routes {
+  static const onboarding = '/bienvenue';
   static const connexion = '/connexion';
   static const home = '/';
   static const ajout = '/ajout';
@@ -33,7 +35,8 @@ abstract final class Routes {
 
   static Route<dynamic> onGenerate(RouteSettings s) {
     final Widget page = switch (s.name) {
-      connexion => const ConnexionScreen(),
+      onboarding => const OnboardingScreen(),
+      connexion => ConnexionScreen(startInSignUp: s.arguments == true),
       ajout => const AjoutScreen(),
       historique => const HistoriqueScreen(),
       notifications => const NotificationsScreen(),

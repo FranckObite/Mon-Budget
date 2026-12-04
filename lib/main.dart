@@ -8,6 +8,7 @@ import 'app/router.dart';
 import 'app/theme.dart';
 import 'data/app_state.dart';
 import 'data/auth_service.dart';
+import 'data/onboarding_prefs.dart';
 import 'data/firestore_store.dart';
 import 'firebase_options.dart';
 
@@ -40,7 +41,14 @@ Future<void> main() async {
   bind(auth.currentUser);
   auth.userChanges.listen(bind);
 
-  runApp(MonBudgetApp(state: state, navigatorKey: navigator, initialRoute: auth.currentUser == null ? Routes.connexion : Routes.home));
+  final String initialRoute;
+  if (auth.currentUser != null) {
+    initialRoute = Routes.home;
+  } else {
+    initialRoute = await OnboardingPrefs.seen() ? Routes.connexion : Routes.onboarding;
+  }
+
+  runApp(MonBudgetApp(state: state, navigatorKey: navigator, initialRoute: initialRoute));
 }
 
 class MonBudgetApp extends StatelessWidget {

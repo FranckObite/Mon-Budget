@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:mon_budget/app/format.dart';
 import 'package:mon_budget/app/router.dart';
 import 'package:mon_budget/data/app_state.dart';
 import 'package:mon_budget/data/models.dart';
+import 'package:mon_budget/data/onboarding_prefs.dart';
 import 'package:mon_budget/main.dart';
 
 /// In-memory stand-in for Firestore that records every write.
@@ -154,6 +156,32 @@ void main() {
         expect(tester.takeException(), isNull);
       });
     }
+
+    testWidgets('onboarding: 4 steps, then the sign-up form', (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      await pump(tester, Routes.onboarding);
+      expect(find.text('Votre argent, enfin clair'), findsOneWidget);
+      for (final title in ['Une dépense, 3 touches', 'Fixez vos limites, on veille', 'Mettez de côté pour vos projets']) {
+        await tester.tap(find.text('Suivant'));
+        await tester.pumpAndSettle();
+        expect(find.text(title), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      }
+      expect(find.text('Passer'), findsNothing);
+      await tester.tap(find.text('Créer mon compte gratuit'));
+      await tester.pumpAndSettle();
+      expect(find.text('Votre nom'), findsOneWidget);
+      expect(await OnboardingPrefs.seen(), isTrue);
+    });
+
+    testWidgets('onboarding: « Passer » opens sign-in', (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      await pump(tester, Routes.onboarding);
+      await tester.tap(find.text('Passer'));
+      await tester.pumpAndSettle();
+      expect(find.text('Se connecter'), findsWidgets);
+      expect(find.text('Votre nom'), findsNothing);
+    });
 
     testWidgets('home tabs', (tester) async {
       await pump(tester, Routes.home);
