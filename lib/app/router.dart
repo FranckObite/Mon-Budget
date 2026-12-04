@@ -6,6 +6,7 @@ import '../screens/ajout_screen.dart';
 import '../screens/bilan_screen.dart';
 import '../screens/budget_edit_screen.dart';
 import '../screens/budgets_screen.dart';
+import '../screens/categories_screen.dart';
 import '../screens/connexion_screen.dart';
 import '../screens/epargne_screen.dart';
 import '../screens/export_screen.dart';
@@ -27,6 +28,7 @@ abstract final class Routes {
   static const bilan = '/bilan';
   static const export = '/export';
   static const profil = '/profil';
+  static const categories = '/categories';
 
   // Tabs of the shell (opened by switching tab, not by pushing).
   static const budgets = '/budgets';
@@ -44,6 +46,7 @@ abstract final class Routes {
       bilan => BilanScreen(month: s.arguments as ArchivedMonth?),
       export => const ExportScreen(),
       profil => const ProfilScreen(),
+      categories => const CategoriesScreen(),
       _ => const HomeShell(),
     };
     if (s.name == ajout) {

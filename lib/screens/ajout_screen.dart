@@ -5,6 +5,7 @@ import '../app/icons.dart';
 import '../app/theme.dart';
 import '../data/app_state.dart';
 import '../data/models.dart';
+import '../widgets/category_sheet.dart';
 import '../widgets/common.dart';
 
 /// 2 · Nouvelle opération — saisie rapide, fonctionne hors connexion.
@@ -159,7 +160,15 @@ class _AjoutScreenState extends State<AjoutScreen> {
                       mainAxisSpacing: 8,
                       crossAxisSpacing: 8,
                       childAspectRatio: _isExpense ? 80 / 62 : 109 / 62,
-                      children: [for (final c in cats) _CategoryButton(category: c, selected: c.id == _cat, accent: accent, onTap: () => setState(() => _cat = c.id))],
+                      children: [
+                        for (final c in cats) _CategoryButton(category: c, selected: c.id == _cat, accent: accent, onTap: () => setState(() => _cat = c.id)),
+                        _NewCategoryButton(
+                          onTap: () async {
+                            final c = await showNewCategorySheet(context, type: _type, lockType: true);
+                            if (c != null && mounted) setState(() => _cat = c.id);
+                          },
+                        ),
+                      ],
                     ),
                     const SizedBox(height: 14),
                     Row(
@@ -259,6 +268,36 @@ class _AjoutScreenState extends State<AjoutScreen> {
               ),
             );
           },
+        ),
+      ),
+    );
+  }
+}
+
+class _NewCategoryButton extends StatelessWidget {
+  const _NewCategoryButton({required this.onTap});
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      label: 'Créer une nouvelle catégorie',
+      excludeSemantics: true,
+      child: Material(
+        color: AppColors.background,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(16),
+          onTap: onTap,
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const AppIcon(AppIcons.plus, size: 20, color: AppColors.teal, strokeWidth: 2.2),
+              const SizedBox(height: 4),
+              Text('Nouvelle', style: ts(11, weight: FontWeight.w700, color: AppColors.teal)),
+            ],
+          ),
         ),
       ),
     );

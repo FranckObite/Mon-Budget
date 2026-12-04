@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:mon_budget/app/format.dart';
 import 'package:mon_budget/app/router.dart';
 import 'package:mon_budget/data/app_state.dart';
+import 'package:mon_budget/data/catalog.dart';
 import 'package:mon_budget/data/models.dart';
 import 'package:mon_budget/data/onboarding_prefs.dart';
 import 'package:mon_budget/main.dart';
@@ -31,6 +32,8 @@ class FakeStore implements RemoteStore {
   void putPlan(String key, MonthPlan plan) => writes.add('plan:$key:${plan.global}');
   @override
   void putGoal(SavingsGoal goal) => writes.add('goal:${goal.name}');
+  @override
+  void putCategory(Category c, {bool isNew = false}) => writes.add('category:${c.name}:${c.archived ? 'archived' : 'active'}');
   @override
   void contribute(SavingsGoal goal, int amount, Transaction t) => writes.add('contribute:${goal.name}:$amount');
   @override
@@ -140,6 +143,48 @@ void main() {
     });
   });
 
+  group('personal categories', () {
+    test('a new category is offered, synced and refuses duplicates', () {
+      final store = FakeStore();
+      final s = newAccount(store);
+      expect(s.categoryNameProblem('transport', TxType.expense), 'Cette catégorie existe déjà.');
+      expect(s.categoryNameProblem('  ', TxType.expense), isNotNull);
+      final c = s.addCategory(name: ' Tontine ', type: TxType.expense, icon: 'users', color: 'violet')!;
+      expect(c.name, 'Tontine');
+      expect(s.expenseCategories.map((c) => c.name), containsAllInOrder(['Épargne', 'Tontine', 'Autres dépenses']));
+      expect(s.incomeCategories.where((c) => c.custom), isEmpty);
+      expect(s.addCategory(name: 'TONTINE', type: TxType.expense, icon: 'gift', color: 'rose'), isNull);
+      expect(s.categoryNameProblem('Tontine', TxType.income), isNull, reason: 'same name allowed on the other side');
+      expect(store.writes, contains('category:Tontine:active'));
+      expect(s.budgets.map((b) => b.category.id), contains(c.id));
+    });
+
+    test('archiving hides it from pickers but keeps its history and drops its cap', () {
+      final store = FakeStore();
+      final s = newAccount(store);
+      final c = s.addCategory(name: 'Mariage', type: TxType.expense, icon: 'gift', color: 'rose')!;
+      s.saveBudget(global: 100000, caps: {c.id: 20000, 'alim': 50000}, repeat: true);
+      s.addTransaction(type: TxType.expense, categoryId: c.id, amount: 15000, date: s.now, hasTime: true);
+      s.archiveCategory(c.id);
+      expect(s.expenseCategories.map((c) => c.name), isNot(contains('Mariage')));
+      expect(s.category(c.id).name, 'Mariage');
+      expect(s.caps.containsKey(c.id), isFalse);
+      expect(s.caps['alim'], 50000);
+      expect(s.budgets.map((b) => b.category.name), contains('Mariage'), reason: 'still spent this month');
+      expect(store.writes, containsAllInOrder(['category:Mariage:archived']));
+      s.restoreCategory(c.id);
+      expect(s.expenseCategories.map((c) => c.name), contains('Mariage'));
+    });
+
+    test('categories coming from Firestore are merged in', () {
+      final store = FakeStore();
+      final s = newAccount(store);
+      store.listener!.onCategories([Catalog.customCategory(id: 'x', name: 'Loyer perçu', type: TxType.income, icon: 'house', color: 'green')]);
+      expect(s.incomeCategories.map((c) => c.name), containsAllInOrder(['Loyer perçu', 'Autres recettes']));
+      expect(s.customCategories.single.iconKey, 'house');
+    });
+  });
+
   group('screens render on a 390×844 phone without overflow', () {
     Future<void> pump(WidgetTester tester, String route) async {
       tester.view.physicalSize = const Size(390 * 3, 844 * 3);
@@ -150,7 +195,7 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    for (final route in [Routes.connexion, Routes.ajout, Routes.historique, Routes.notifications, Routes.budgetEdit, Routes.bilan, Routes.export, Routes.profil]) {
+    for (final route in [Routes.connexion, Routes.ajout, Routes.historique, Routes.notifications, Routes.budgetEdit, Routes.bilan, Routes.export, Routes.profil, Routes.categories]) {
       testWidgets(route, (tester) async {
         await pump(tester, route);
         expect(tester.takeException(), isNull);
@@ -203,6 +248,27 @@ void main() {
       expect(find.textContaining('250\u00A0000'), findsWidgets);
     });
 
+    testWidgets('a category created from the add screen is selected', (tester) async {
+      await pump(tester, Routes.ajout);
+      await tester.tap(find.text('Nouvelle'));
+      await tester.pumpAndSettle();
+      expect(find.text('Nouvelle catégorie'), findsOneWidget);
+      await tester.enterText(find.descendant(of: find.byType(BottomSheet), matching: find.byType(TextField)), 'Tontine');
+      await tester.tap(find.text('Créer la catégorie'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      final tile = find.ancestor(of: find.text('Tontine'), matching: find.byWidgetPredicate((w) => w is Semantics && w.properties.selected == true));
+      expect(tile, findsOneWidget);
+    });
+
+    testWidgets('profile shows the version line and the copyright', (tester) async {
+      await pump(tester, Routes.profil);
+      await tester.scrollUntilVisible(find.textContaining('Obité Franck'), 300);
+      expect(find.textContaining('© '), findsOneWidget);
+      expect(find.textContaining('Développeur mobile Flutter'), findsOneWidget);
+      expect(find.textContaining('Mon Budget'), findsWidgets);
+    });
+
     testWidgets('home tabs', (tester) async {
       await pump(tester, Routes.home);
       expect(find.text('Dernières opérations'), findsOneWidget);
@@ -218,7 +284,7 @@ void main() {
       tester.view.physicalSize = const Size(390 * 3, 844 * 3);
       tester.view.devicePixelRatio = 3;
       addTearDown(tester.view.reset);
-      for (final route in [Routes.home, Routes.historique, Routes.notifications, Routes.budgetEdit, Routes.bilan, Routes.export, Routes.profil]) {
+      for (final route in [Routes.home, Routes.historique, Routes.notifications, Routes.budgetEdit, Routes.bilan, Routes.export, Routes.profil, Routes.categories]) {
         HomeShell.tab.value = 0;
         await tester.pumpWidget(MonBudgetApp(key: ValueKey(route), state: newAccount(FakeStore()), initialRoute: route));
         await tester.pumpAndSettle();

@@ -1,9 +1,10 @@
 import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart' hide Transaction;
-import 'package:flutter/foundation.dart';
+import 'package:flutter/foundation.dart' hide Category;
 
 import 'app_state.dart';
+import 'catalog.dart';
 import 'models.dart';
 
 /// Firestore storage of one account, under `users/{uid}`:
@@ -29,6 +30,7 @@ class FirestoreStore implements RemoteStore {
   CollectionReference<Map<String, dynamic>> get _txs => _user.collection('transactions');
   CollectionReference<Map<String, dynamic>> get _plans => _user.collection('plans');
   CollectionReference<Map<String, dynamic>> get _goals => _user.collection('goals');
+  CollectionReference<Map<String, dynamic>> get _categories => _user.collection('categories');
 
   @override
   void start(RemoteListener l) {
@@ -44,6 +46,7 @@ class FirestoreStore implements RemoteStore {
       )
       ..add(_plans.snapshots().listen((q) => l.onPlans({for (final d in q.docs) d.id: _plan(d.data())}), onError: _log))
       ..add(_goals.orderBy('createdAt').snapshots().listen((q) => l.onGoals([for (final d in q.docs) _goal(d)]), onError: _log))
+      ..add(_categories.snapshots().listen((q) => l.onCategories(_categoriesOf(q.docs)), onError: _log))
       ..add(_user.snapshots().listen((d) => l.onSettings((d.data()?['settings'] as Map?)?.cast<String, Object?>()), onError: _log));
   }
 
@@ -75,6 +78,19 @@ class FirestoreStore implements RemoteStore {
       'deadline': g.deadline == null ? null : Timestamp.fromDate(g.deadline!),
       'createdAt': FieldValue.serverTimestamp(),
     }),
+  );
+
+  @override
+  void putCategory(Category c, {bool isNew = false}) => _run(
+    _categories.doc(c.id).set({
+      'name': c.name,
+      'type': c.isExpense ? 'expense' : 'income',
+      'icon': c.iconKey,
+      'color': c.colorKey,
+      'archived': c.archived,
+      // Client time (not server time) so a new category sorts right away, even offline.
+      if (isNew) 'createdAt': Timestamp.now(),
+    }, SetOptions(merge: true)),
   );
 
   @override
@@ -126,6 +142,22 @@ class FirestoreStore implements RemoteStore {
 
   static MonthPlan _plan(Map<String, dynamic> m) =>
       MonthPlan(global: (m['global'] as num?)?.toInt() ?? 0, caps: {for (final e in ((m['caps'] as Map?) ?? const {}).entries) e.key as String: (e.value as num).toInt()});
+
+  static List<Category> _categoriesOf(List<QueryDocumentSnapshot<Map<String, dynamic>>> docs) {
+    final sorted = [...docs]..sort((a, b) => ((a.data()['createdAt'] as Timestamp?)?.millisecondsSinceEpoch ?? 0).compareTo((b.data()['createdAt'] as Timestamp?)?.millisecondsSinceEpoch ?? 0));
+    return [
+      for (final d in sorted)
+        if ((d.data()['name'] as String? ?? '').trim().isNotEmpty)
+          Catalog.customCategory(
+            id: d.id,
+            name: (d.data()['name'] as String).trim(),
+            type: d.data()['type'] == 'income' ? TxType.income : TxType.expense,
+            icon: d.data()['icon'] as String? ?? 'money',
+            color: d.data()['color'] as String? ?? 'slate',
+            archived: d.data()['archived'] as bool? ?? false,
+          ),
+    ];
+  }
 
   static SavingsGoal _goal(DocumentSnapshot<Map<String, dynamic>> d) {
     final m = d.data()!;

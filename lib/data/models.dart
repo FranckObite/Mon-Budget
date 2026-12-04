@@ -6,7 +6,20 @@ enum TxType { expense, income }
 
 /// A spending or income category from the spec (section 3.2 / 3.3).
 class Category {
-  const Category({required this.id, required this.name, required this.shortLabel, required this.icon, required this.bg, required this.fg, required this.type, this.fixedCharge = false});
+  const Category({
+    required this.id,
+    required this.name,
+    required this.shortLabel,
+    required this.icon,
+    required this.bg,
+    required this.fg,
+    required this.type,
+    this.fixedCharge = false,
+    this.custom = false,
+    this.archived = false,
+    this.iconKey,
+    this.colorKey,
+  });
 
   final String id;
   final String name;
@@ -18,6 +31,18 @@ class Category {
 
   /// Fixed monthly charge (rent, bills): shown as "payée" rather than with a pace warning.
   final bool fixedCharge;
+
+  /// Created by the user (stored in Firestore), as opposed to the base catalog.
+  final bool custom;
+
+  /// Hidden from the pickers but kept for the history, reports and stats.
+  final bool archived;
+
+  /// Keys of the chosen look in [Catalog.categoryIcons] / [Catalog.categoryColors] (custom only).
+  final String? iconKey;
+  final String? colorKey;
+
+  bool get isExpense => type == TxType.expense;
 }
 
 class Transaction {

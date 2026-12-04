@@ -25,6 +25,62 @@ abstract final class Catalog {
     Category(id: 'autrerec', name: 'Autres recettes', shortLabel: 'Autres recettes', icon: AppIcons.download, bg: Color(0xFFDDF2EC), fg: Color(0xFF0F7B5F), type: TxType.income),
   ];
 
+  /// Most personal categories an account can keep active.
+  static const maxCustomCategories = 30;
+
+  /// Icons offered for a personal category (key stored in Firestore → label, path).
+  static const categoryIcons = <String, (String, String)>{
+    'cart': ('Courses', AppIcons.cart),
+    'car': ('Véhicule', AppIcons.car),
+    'fuel': ('Carburant', AppIcons.fuel),
+    'house': ('Maison', AppIcons.house),
+    'users': ('Famille, tontine', AppIcons.users),
+    'school': ('École', AppIcons.school),
+    'heart': ('Santé', AppIcons.heart),
+    'gift': ('Cadeau, fête', AppIcons.gift),
+    'shirt': ('Vêtements', AppIcons.shirt),
+    'wifi': ('Internet', AppIcons.wifi),
+    'play': ('Loisirs', AppIcons.play),
+    'laptop': ('Matériel', AppIcons.laptop),
+    'briefcase': ('Travail', AppIcons.briefcase),
+    'store': ('Commerce', AppIcons.store),
+    'wrench': ('Réparations', AppIcons.wrench),
+    'money': ('Argent', AppIcons.money),
+    'coins': ('Épargne', AppIcons.coins),
+    'shield': ('Assurance', AppIcons.shield),
+  };
+
+  /// Colours offered for a personal category (key → label, background, foreground).
+  static const categoryColors = <String, (String, Color, Color)>{
+    'teal': ('Turquoise', Color(0xFFE3F1EE), Color(0xFF1F7A8C)),
+    'navy': ('Bleu nuit', Color(0xFFE4EAF5), Color(0xFF1B3358)),
+    'blue': ('Bleu', Color(0xFFEAF0FA), Color(0xFF2E4D80)),
+    'violet': ('Violet', Color(0xFFEEE7F7), Color(0xFF5B3D8F)),
+    'rose': ('Rose', Color(0xFFFBE6EA), Color(0xFFA3264A)),
+    'amber': ('Ambre', Color(0xFFFFF1DC), Color(0xFF9A4A06)),
+    'green': ('Vert', Color(0xFFDDF2EC), Color(0xFF0F7B5F)),
+    'slate': ('Gris', Color(0xFFE9EDF2), Color(0xFF3B4A5E)),
+  };
+
+  /// Builds a personal category from its stored fields (unknown keys fall back to defaults).
+  static Category customCategory({required String id, required String name, required TxType type, required String icon, required String color, bool archived = false}) {
+    final i = categoryIcons[icon] ?? categoryIcons['money']!;
+    final c = categoryColors[color] ?? categoryColors['slate']!;
+    return Category(
+      id: id,
+      name: name,
+      shortLabel: name,
+      icon: i.$2,
+      bg: c.$2,
+      fg: c.$3,
+      type: type,
+      custom: true,
+      archived: archived,
+      iconKey: categoryIcons.containsKey(icon) ? icon : 'money',
+      colorKey: categoryColors.containsKey(color) ? color : 'slate',
+    );
+  }
+
   /// Advice shown in the month-end report for an over-spent category.
   static const tips = <String, String>{
     'loisirs': 'Limitez les sorties à 2 par semaine pour tenir Loisirs dans son budget.',

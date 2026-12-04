@@ -4,6 +4,7 @@ import '../app/format.dart';
 import '../app/icons.dart';
 import '../app/theme.dart';
 import '../data/app_state.dart';
+import '../widgets/category_sheet.dart';
 import '../widgets/common.dart';
 
 /// 9 · Définir le budget — budget global et plafonds par catégorie (spec 3.1).
@@ -211,7 +212,19 @@ class _BudgetEditScreenState extends State<BudgetEditScreen> {
                 ],
               ),
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 10),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                onPressed: () async {
+                  final c = await showNewCategorySheet(context, lockType: true);
+                  if (c != null && mounted) setState(() => _caps[c.id] = 0);
+                },
+                icon: const AppIcon(AppIcons.plus, size: 18, color: AppColors.teal, strokeWidth: 2.2),
+                label: Text('Ajouter une catégorie', style: ts(14, weight: FontWeight.w700, color: AppColors.teal)),
+              ),
+            ),
+            const SizedBox(height: 4),
             AppCard(
               radius: 22,
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),

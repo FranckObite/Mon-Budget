@@ -11,4 +11,4 @@ PRODUCT_NAME = mon_budget
 PRODUCT_BUNDLE_IDENTIFIER = ci.franck.monbudget
 
 // The copyright displayed in application information
-PRODUCT_COPYRIGHT = Copyright © 2026 Franck Obite. All rights reserved.
+PRODUCT_COPYRIGHT = Copyright © 2026 Obité Franck. All rights reserved.

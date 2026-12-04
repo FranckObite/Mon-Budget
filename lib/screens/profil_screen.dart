@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 
 import '../app/format.dart';
 import '../app/icons.dart';
@@ -131,6 +132,16 @@ class ProfilScreen extends StatelessWidget {
               title: 'Préférences',
               rows: [
                 _Row.link(AppIcons.money, 'Devise', 'Franc CFA (FCFA / XOF)', () => soon('Choix de la devise')),
+                _Row.link(
+                  AppIcons.tag,
+                  'Mes catégories',
+                  switch (s.activeCustomCount) {
+                    0 => 'Créer vos propres catégories',
+                    1 => '1 catégorie personnelle',
+                    final n => '$n catégories personnelles',
+                  },
+                  () => Navigator.of(context).pushNamed(Routes.categories),
+                ),
                 _Row.link(AppIcons.calendar, 'Début du mois budgétaire', 'Le 1er de chaque mois', () => soon('Début du mois')),
                 _Row.toggle(AppIcons.bell, 'Rappel quotidien', 'Tous les jours à 20:00', s.dailyReminder, s.setDailyReminder),
                 _Row.link(
@@ -207,11 +218,7 @@ class ProfilScreen extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 14),
-            Text(
-              'Mon Budget · version 1.0.0',
-              textAlign: TextAlign.center,
-              style: ts(12, color: AppColors.muted),
-            ),
+            const _About(),
           ],
         ),
       ),
@@ -289,6 +296,38 @@ class _Section extends StatelessWidget {
                   ),
               ],
             ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// App version (read from the build: pubspec `version`) and copyright.
+class _About extends StatelessWidget {
+  const _About();
+
+  static final Future<PackageInfo?> _info = PackageInfo.fromPlatform().then<PackageInfo?>((i) => i, onError: (_) => null);
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 6),
+      child: Column(
+        children: [
+          FutureBuilder<PackageInfo?>(
+            future: _info,
+            builder: (context, snap) {
+              final i = snap.data;
+              final version = i == null ? '' : ' · version ${i.version}${i.buildNumber.isEmpty ? '' : ' (${i.buildNumber})'}';
+              return Text('Mon Budget$version', textAlign: TextAlign.center, style: ts(12, weight: FontWeight.w600, color: AppColors.slate));
+            },
+          ),
+          const SizedBox(height: 4),
+          Text(
+            '© ${AppScope.of(context).now.year} Obité Franck · Développeur mobile Flutter',
+            textAlign: TextAlign.center,
+            style: ts(12, color: AppColors.muted),
           ),
         ],
       ),

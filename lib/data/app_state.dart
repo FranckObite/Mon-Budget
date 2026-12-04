@@ -98,6 +98,7 @@ abstract interface class RemoteListener {
   void onTransactions(List<Transaction> txs, {required bool fromServer});
   void onPlans(Map<String, MonthPlan> plans);
   void onGoals(List<SavingsGoal> goals);
+  void onCategories(List<Category> categories);
   void onSettings(Map<String, Object?>? settings);
 }
 
@@ -112,6 +113,7 @@ abstract interface class RemoteStore {
   void putTransaction(Transaction t);
   void putPlan(String key, MonthPlan plan);
   void putGoal(SavingsGoal goal);
+  void putCategory(Category category, {bool isNew = false});
   void contribute(SavingsGoal goal, int amount, Transaction t);
   void putSettings(Map<String, Object?> settings);
 
@@ -132,10 +134,11 @@ class AppState extends ChangeNotifier implements RemoteListener {
       _txs = DemoData.novemberTransactions(),
       _plans = {MonthPlan.key(2026, 11): const MonthPlan(global: 450000, caps: DemoData.defaultCaps)},
       _goals = DemoData.goals(),
+      _custom = [],
       lastSync = DemoData.now.subtract(const Duration(minutes: 2)),
       appLock = true;
 
-  AppState.live({required this.auth}) : isDemo = false, _txs = [], _plans = {}, _goals = [];
+  AppState.live({required this.auth}) : isDemo = false, _txs = [], _plans = {}, _goals = [], _custom = [];
 
   /// True on the mockups' dataset with its fixed clock.
   final bool isDemo;
@@ -149,6 +152,7 @@ class AppState extends ChangeNotifier implements RemoteListener {
   final List<Transaction> _txs;
   final Map<String, MonthPlan> _plans;
   final List<SavingsGoal> _goals;
+  final List<Category> _custom;
   int _idSeq = 0;
 
   DateTime get now => isDemo ? DemoData.now : DateTime.now();
@@ -193,6 +197,7 @@ class AppState extends ChangeNotifier implements RemoteListener {
     _txs.clear();
     _plans.clear();
     _goals.clear();
+    _custom.clear();
     _settingsLoaded = false;
     hideAmounts = false;
     dailyReminder = true;
@@ -237,6 +242,14 @@ class AppState extends ChangeNotifier implements RemoteListener {
     _goals
       ..clear()
       ..addAll(goals);
+    notifyListeners();
+  }
+
+  @override
+  void onCategories(List<Category> categories) {
+    _custom
+      ..clear()
+      ..addAll(categories);
     notifyListeners();
   }
 
@@ -314,10 +327,78 @@ class AppState extends ChangeNotifier implements RemoteListener {
   String mask(String s) => hideAmounts ? '••••' : s;
 
   // ---- Categories --------------------------------------------------------
-  List<Category> get expenseCategories => Catalog.expenseCategories;
-  List<Category> get incomeCategories => Catalog.incomeCategories;
+  // Base catalog + the account's personal categories. Personal ones are listed
+  // before the catch-all « Autres dépenses / Autres recettes ».
+  List<Category> _merge(List<Category> base, TxType type, {required bool withArchived}) => [
+    ...base.take(base.length - 1),
+    ..._custom.where((c) => c.type == type && (withArchived || !c.archived)),
+    base.last,
+  ];
 
-  Category category(String id) => [...Catalog.expenseCategories, ...Catalog.incomeCategories].firstWhere((c) => c.id == id, orElse: () => Catalog.expenseCategories.last);
+  /// Categories offered when adding an operation or setting a budget.
+  List<Category> get expenseCategories => _merge(Catalog.expenseCategories, TxType.expense, withArchived: false);
+  List<Category> get incomeCategories => _merge(Catalog.incomeCategories, TxType.income, withArchived: false);
+
+  /// Every expense category, archived personal ones included (history, stats).
+  List<Category> get _allExpense => _merge(Catalog.expenseCategories, TxType.expense, withArchived: true);
+
+  /// The account's personal categories, active first then archived.
+  List<Category> get customCategories => [..._custom.where((c) => !c.archived), ..._custom.where((c) => c.archived)];
+
+  int get activeCustomCount => _custom.where((c) => !c.archived).length;
+
+  Category category(String id) =>
+      [...Catalog.expenseCategories, ...Catalog.incomeCategories, ..._custom].firstWhere((c) => c.id == id, orElse: () => Catalog.expenseCategories.last);
+
+  /// Number of operations filed under [id] (all loaded history).
+  int usesOf(String id) => _txs.where((t) => t.categoryId == id).length;
+
+  /// Why [name] can't be used for a new [type] category, or null if it can.
+  String? categoryNameProblem(String name, TxType type) {
+    final n = name.trim().toLowerCase();
+    if (n.isEmpty) return 'Donnez un nom à la catégorie.';
+    if (n.length > 24) return 'Nom trop long : 24 caractères au maximum.';
+    final base = type == TxType.expense ? Catalog.expenseCategories : Catalog.incomeCategories;
+    final taken = [...base, ..._custom.where((c) => c.type == type && !c.archived)].any((c) => c.name.toLowerCase() == n || c.shortLabel.toLowerCase() == n);
+    if (taken) return 'Cette catégorie existe déjà.';
+    if (activeCustomCount >= Catalog.maxCustomCategories) return 'Vous avez atteint ${Catalog.maxCustomCategories} catégories personnelles. Archivez-en une d’abord.';
+    return null;
+  }
+
+  /// Creates a personal category; returns null if [categoryNameProblem] objects.
+  Category? addCategory({required String name, required TxType type, required String icon, required String color}) {
+    if (categoryNameProblem(name, type) != null) return null;
+    final c = Catalog.customCategory(id: _newId(), name: name.trim(), type: type, icon: icon, color: color);
+    _custom.add(c);
+    notifyListeners();
+    _remote?.putCategory(c, isNew: true);
+    return c;
+  }
+
+  /// Hides a personal category from the pickers. Its operations stay in the
+  /// history; its cap is removed from the current month's budget.
+  void archiveCategory(String id) => _setArchived(id, true);
+
+  void restoreCategory(String id) => _setArchived(id, false);
+
+  void _setArchived(String id, bool archived) {
+    final i = _custom.indexWhere((c) => c.id == id);
+    if (i < 0) return;
+    final c = _custom[i];
+    final updated = Catalog.customCategory(id: c.id, name: c.name, type: c.type, icon: c.iconKey ?? 'money', color: c.colorKey ?? 'slate', archived: archived);
+    _custom[i] = updated;
+    if (archived) {
+      final key = MonthPlan.key(year, month);
+      final plan = planFor(year, month);
+      if (plan != null && plan.caps.containsKey(id)) {
+        final p = MonthPlan(global: plan.global, caps: Map.of(plan.caps)..remove(id));
+        _plans[key] = p;
+        _remote?.putPlan(key, p);
+      }
+    }
+    notifyListeners();
+    _remote?.putCategory(updated);
+  }
 
   // ---- Transactions ------------------------------------------------------
   List<Transaction> get allTransactions => List.unmodifiable(_txs..sort((a, b) => b.date.compareTo(a.date)));
@@ -392,9 +473,15 @@ class AppState extends ChangeNotifier implements RemoteListener {
 
   Map<String, int> get caps => Map.unmodifiable(_plan?.caps ?? const <String, int>{});
 
-  List<CategoryBudget> get budgets => [for (final c in expenseCategories) CategoryBudget(c, spentIn(c.id), caps[c.id] ?? 0)];
+  List<CategoryBudget> get budgets => [
+    for (final c in _allExpense)
+      if (!c.archived || spentIn(c.id) > 0 || (caps[c.id] ?? 0) > 0) CategoryBudget(c, spentIn(c.id), caps[c.id] ?? 0),
+  ];
 
-  List<CategoryBudget> archivedBudgets(ArchivedMonth a) => [for (final c in expenseCategories) CategoryBudget(c, a.spentByCategory[c.id] ?? 0, a.caps[c.id] ?? 0)];
+  List<CategoryBudget> archivedBudgets(ArchivedMonth a) => [
+    for (final c in _allExpense)
+      if (!c.custom || (a.spentByCategory[c.id] ?? 0) > 0 || (a.caps[c.id] ?? 0) > 0) CategoryBudget(c, a.spentByCategory[c.id] ?? 0, a.caps[c.id] ?? 0),
+  ];
 
   /// Categories past a threshold, most severe first.
   List<CategoryBudget> get watched {
@@ -724,7 +811,7 @@ class AppState extends ChangeNotifier implements RemoteListener {
   DateTime _sameDayEnd(int y, int m) => DateTime(y, m, math.min(now.day, daysInMonth(DateTime(y, m).year, DateTime(y, m).month)) + 1);
 
   StatsData _monthStats() {
-    final byCat = {for (final c in expenseCategories) c.id: spentIn(c.id)};
+    final byCat = {for (final c in _allExpense) c.id: spentIn(c.id)};
     final bars = <ChartBar>[];
     for (var k = 5; k >= 0; k--) {
       final m = DateTime(year, month - k, 1);
@@ -770,7 +857,7 @@ class AppState extends ChangeNotifier implements RemoteListener {
       for (final a in yearArchives) {
         a.spentByCategory.forEach((k, v) => byCat[k] = (byCat[k] ?? 0) + v);
       }
-      for (final c in expenseCategories) {
+      for (final c in _allExpense) {
         byCat[c.id] = (byCat[c.id] ?? 0) + spentIn(c.id);
       }
       inc = DemoData.firstHalfIncome + yearArchives.fold<int>(0, (a, m) => a + m.income) + income;
