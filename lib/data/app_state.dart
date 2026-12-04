@@ -3,6 +3,8 @@ import 'dart:math' as math;
 import 'package:flutter/widgets.dart';
 
 import '../app/format.dart';
+import 'auth_service.dart';
+import 'catalog.dart';
 import 'demo_data.dart';
 import 'models.dart';
 
@@ -15,7 +17,8 @@ class CategoryBudget {
   final int spent;
   final int cap;
 
-  double get ratio => cap == 0 ? (spent > 0 ? 2 : 0) : spent / cap;
+  /// Consumption of the cap; a category without a cap is never flagged.
+  double get ratio => cap == 0 ? 0 : spent / cap;
   int get left => cap - spent;
 
   BudgetLevel get level {
@@ -79,76 +82,256 @@ class StatsData {
   final String insight;
 }
 
-/// Single source of truth for the app (in memory, offline-first).
+/// Signed-in account shown in the header and profile.
+class Account {
+  const Account({required this.uid, required this.name, this.email});
+  final String uid;
+  final String name;
+  final String? email;
+
+  String get initial => name.trim().isEmpty ? '?' : name.trim()[0].toUpperCase();
+  String get firstName => name.trim().split(RegExp(r'\s+')).first;
+}
+
+/// Receives the account's data from the remote store.
+abstract interface class RemoteListener {
+  void onTransactions(List<Transaction> txs, {required bool fromServer});
+  void onPlans(Map<String, MonthPlan> plans);
+  void onGoals(List<SavingsGoal> goals);
+  void onSettings(Map<String, Object?>? settings);
+}
+
+/// Where an account's data is kept (Firestore in the app; nothing in demo mode).
 ///
-/// Every write marks the operation as "pending sync" until [syncNow] runs:
-/// the future Supabase/Firebase repository plugs in there.
-class AppState extends ChangeNotifier {
-  AppState()
-      : _txs = DemoData.novemberTransactions(),
-        _caps = Map.of(DemoData.defaultCaps),
-        _goals = DemoData.goals();
+/// Writes never wait for the network: the store applies them locally and
+/// sends them as soon as a connection is available (spec 4, mode hors ligne).
+abstract interface class RemoteStore {
+  void start(RemoteListener listener);
+  Future<void> dispose();
+  String newId();
+  void putTransaction(Transaction t);
+  void putPlan(String key, MonthPlan plan);
+  void putGoal(SavingsGoal goal);
+  void contribute(SavingsGoal goal, int amount, Transaction t);
+  void putSettings(Map<String, Object?> settings);
+
+  /// Resolves once every local write has reached the server.
+  Future<void> sync();
+}
+
+/// Single source of truth for the app.
+///
+/// [AppState.demo] runs on the mockups' dataset (tests, previews).
+/// [AppState.live] starts empty and is fed by a [RemoteStore] once an account
+/// is bound with [bindAccount].
+class AppState extends ChangeNotifier implements RemoteListener {
+  AppState.demo()
+    : isDemo = true,
+      auth = null,
+      account = const Account(uid: 'demo', name: 'Franck', email: 'franck@exemple.ci'),
+      _txs = DemoData.novemberTransactions(),
+      _plans = {MonthPlan.key(2026, 11): const MonthPlan(global: 450000, caps: DemoData.defaultCaps)},
+      _goals = DemoData.goals(),
+      lastSync = DemoData.now.subtract(const Duration(minutes: 2)),
+      appLock = true;
+
+  AppState.live({required this.auth}) : isDemo = false, _txs = [], _plans = {}, _goals = [];
+
+  /// True on the mockups' dataset with its fixed clock.
+  final bool isDemo;
+
+  /// Authentication service (null in demo mode: any sign-in is accepted).
+  final AuthService? auth;
+
+  Account? account;
+  RemoteStore? _remote;
 
   final List<Transaction> _txs;
-  Map<String, int> _caps;
-  int _globalBudget = 450000;
+  final Map<String, MonthPlan> _plans;
   final List<SavingsGoal> _goals;
   int _idSeq = 0;
 
-  DateTime get now => DemoData.now;
+  DateTime get now => isDemo ? DemoData.now : DateTime.now();
   int get year => now.year;
   int get month => now.month;
+
+  // ---- Account & sync ----------------------------------------------------
+  String get displayName => account?.firstName ?? '';
+  String get initial => account?.initial ?? '?';
+
+  /// Starts listening to [account]'s data. Re-binding the same account is a no-op.
+  void bindAccount(Account a, RemoteStore store) {
+    if (account?.uid == a.uid && _remote != null) {
+      account = a;
+      notifyListeners();
+      return;
+    }
+    _remote?.dispose();
+    _reset();
+    account = a;
+    _remote = store;
+    store.start(this);
+    notifyListeners();
+  }
+
+  /// Account details changed (e.g. name set after sign-up).
+  void updateAccount(Account a) {
+    if (account?.uid != a.uid) return;
+    account = a;
+    notifyListeners();
+  }
+
+  void unbindAccount() {
+    _remote?.dispose();
+    _remote = null;
+    _reset();
+    account = null;
+    notifyListeners();
+  }
+
+  void _reset() {
+    _txs.clear();
+    _plans.clear();
+    _goals.clear();
+    _settingsLoaded = false;
+    hideAmounts = false;
+    dailyReminder = true;
+    monthEndReport = true;
+    autoBackup = true;
+    appLock = false;
+    hideOnStart = false;
+    repeatBudget = true;
+    savingTipDismissed = false;
+    _notificationsRead = false;
+    lastSync = null;
+    thresholds
+      ..clear()
+      ..addAll({70, 90, 100});
+  }
+
+  @override
+  void notifyListeners() {
+    _archiveCache = null;
+    super.notifyListeners();
+  }
+
+  @override
+  void onTransactions(List<Transaction> txs, {required bool fromServer}) {
+    _txs
+      ..clear()
+      ..addAll(txs);
+    if (fromServer && pendingCount == 0) lastSync = DateTime.now();
+    notifyListeners();
+  }
+
+  @override
+  void onPlans(Map<String, MonthPlan> plans) {
+    _plans
+      ..clear()
+      ..addAll(plans);
+    notifyListeners();
+  }
+
+  @override
+  void onGoals(List<SavingsGoal> goals) {
+    _goals
+      ..clear()
+      ..addAll(goals);
+    notifyListeners();
+  }
+
+  @override
+  void onSettings(Map<String, Object?>? m) {
+    if (m != null) {
+      bool b(String k, bool fallback) => m[k] is bool ? m[k]! as bool : fallback;
+      dailyReminder = b('dailyReminder', dailyReminder);
+      monthEndReport = b('monthEndReport', monthEndReport);
+      autoBackup = b('autoBackup', autoBackup);
+      appLock = b('appLock', appLock);
+      hideOnStart = b('hideOnStart', hideOnStart);
+      repeatBudget = b('repeatBudget', repeatBudget);
+      savingTipDismissed = b('savingTipDismissed', savingTipDismissed);
+      if (m['thresholds'] is List) {
+        thresholds
+          ..clear()
+          ..addAll((m['thresholds']! as List).whereType<num>().map((n) => n.toInt()));
+      }
+    }
+    if (!_settingsLoaded && hideOnStart) hideAmounts = true;
+    _settingsLoaded = true;
+    notifyListeners();
+  }
+
+  Map<String, Object?> get _settings => {
+    'dailyReminder': dailyReminder,
+    'monthEndReport': monthEndReport,
+    'autoBackup': autoBackup,
+    'appLock': appLock,
+    'hideOnStart': hideOnStart,
+    'repeatBudget': repeatBudget,
+    'savingTipDismissed': savingTipDismissed,
+    'thresholds': thresholds.toList()..sort(),
+  };
 
   // ---- Preferences -------------------------------------------------------
   bool hideAmounts = false;
   bool dailyReminder = true;
   bool monthEndReport = true;
   bool autoBackup = true;
-  bool appLock = true;
+  bool appLock = false;
   bool hideOnStart = false;
   bool repeatBudget = true;
   bool savingTipDismissed = false;
   bool _notificationsRead = false;
-  DateTime lastSync = DemoData.now.subtract(const Duration(minutes: 2));
+  bool _settingsLoaded = false;
+
+  /// Last time every local change was confirmed by the server (null: not yet).
+  DateTime? lastSync;
   final Set<int> thresholds = {70, 90, 100};
 
   void toggleHide() => _set(() => hideAmounts = !hideAmounts);
-  void setDailyReminder(bool v) => _set(() => dailyReminder = v);
-  void setMonthEndReport(bool v) => _set(() => monthEndReport = v);
-  void setAutoBackup(bool v) => _set(() => autoBackup = v);
-  void setAppLock(bool v) => _set(() => appLock = v);
-  void setHideOnStart(bool v) => _set(() => hideOnStart = v);
-  void toggleThreshold(int t) => _set(() => thresholds.contains(t) ? thresholds.remove(t) : thresholds.add(t));
+  void setDailyReminder(bool v) => _setPref(() => dailyReminder = v);
+  void setMonthEndReport(bool v) => _setPref(() => monthEndReport = v);
+  void setAutoBackup(bool v) => _setPref(() => autoBackup = v);
+  void setAppLock(bool v) => _setPref(() => appLock = v);
+  void setHideOnStart(bool v) => _setPref(() => hideOnStart = v);
+  void toggleThreshold(int t) => _setPref(() => thresholds.contains(t) ? thresholds.remove(t) : thresholds.add(t));
   void markNotificationsRead() => _set(() => _notificationsRead = true);
-  void dismissSavingTip() => _set(() => savingTipDismissed = true);
+  void dismissSavingTip() => _setPref(() => savingTipDismissed = true);
 
   void _set(VoidCallback f) {
     f();
     notifyListeners();
   }
 
+  /// Changes a synced preference.
+  void _setPref(VoidCallback f) {
+    _set(f);
+    _remote?.putSettings(_settings);
+  }
+
   /// Masks an amount string when the eye toggle is on.
   String mask(String s) => hideAmounts ? '••••' : s;
 
   // ---- Categories --------------------------------------------------------
-  List<Category> get expenseCategories => DemoData.expenseCategories;
-  List<Category> get incomeCategories => DemoData.incomeCategories;
+  List<Category> get expenseCategories => Catalog.expenseCategories;
+  List<Category> get incomeCategories => Catalog.incomeCategories;
 
-  Category category(String id) =>
-      [...DemoData.expenseCategories, ...DemoData.incomeCategories].firstWhere((c) => c.id == id);
+  Category category(String id) => [...Catalog.expenseCategories, ...Catalog.incomeCategories].firstWhere((c) => c.id == id, orElse: () => Catalog.expenseCategories.last);
 
   // ---- Transactions ------------------------------------------------------
   List<Transaction> get allTransactions => List.unmodifiable(_txs..sort((a, b) => b.date.compareTo(a.date)));
 
-  List<Transaction> monthTransactions([int? y, int? m]) =>
-      allTransactions.where((t) => t.date.year == (y ?? year) && t.date.month == (m ?? month)).toList();
+  List<Transaction> monthTransactions([int? y, int? m]) => allTransactions.where((t) => t.date.year == (y ?? year) && t.date.month == (m ?? month)).toList();
 
   int get pendingCount => _txs.where((t) => t.pendingSync).length;
 
+  String _newId() => _remote?.newId() ?? 'local-${_idSeq++}';
+
   void addTransaction({required TxType type, required String categoryId, required int amount, required DateTime date, required bool hasTime, String note = ''}) {
     final cat = category(categoryId);
-    _txs.add(Transaction(
-      id: 'local-${_idSeq++}',
+    final t = Transaction(
+      id: _newId(),
       label: note.trim().isEmpty ? cat.name : note.trim(),
       categoryId: categoryId,
       amount: amount,
@@ -157,114 +340,301 @@ class AppState extends ChangeNotifier {
       hasTime: hasTime,
       note: note.trim(),
       pendingSync: true,
-    ));
+    );
+    _txs.add(t);
     _notificationsRead = false;
+    notifyListeners();
+    _remote?.putTransaction(t);
+  }
+
+  Future<void> syncNow() async {
+    final remote = _remote;
+    if (remote == null) {
+      for (final t in _txs) {
+        t.pendingSync = false;
+      }
+      lastSync = now;
+      notifyListeners();
+      return;
+    }
+    await remote.sync();
+    lastSync = DateTime.now();
     notifyListeners();
   }
 
-  void syncNow() {
-    for (final t in _txs) {
-      t.pendingSync = false;
-    }
-    lastSync = now;
-    notifyListeners();
-  }
+  int _expenseBetween(DateTime from, DateTime to, [String? categoryId]) =>
+      _txs.where((t) => t.isExpense && !t.date.isBefore(from) && t.date.isBefore(to) && (categoryId == null || t.categoryId == categoryId)).fold(0, (a, t) => a + t.amount);
 
   // ---- Month totals ------------------------------------------------------
   int get income => monthTransactions().where((t) => !t.isExpense).fold(0, (a, t) => a + t.amount);
   int get expense => monthTransactions().where((t) => t.isExpense).fold(0, (a, t) => a + t.amount);
   int get balance => income - expense;
-  int get globalBudget => _globalBudget;
-  int get budgetLeft => _globalBudget - expense;
-  double get consumption => _globalBudget == 0 ? 0 : expense / _globalBudget;
+
+  /// Budget of a month: its own plan, or the latest earlier one when budgets are carried over.
+  MonthPlan? planFor(int y, int m) {
+    final k = MonthPlan.key(y, m);
+    final own = _plans[k];
+    if (own != null || !repeatBudget) return own;
+    final earlier = _plans.keys.where((x) => x.compareTo(k) < 0).toList()..sort();
+    return earlier.isEmpty ? null : _plans[earlier.last];
+  }
+
+  MonthPlan? get _plan => planFor(year, month);
+  bool get hasBudget => globalBudget > 0;
+  int get globalBudget => _plan?.global ?? 0;
+  int get budgetLeft => globalBudget - expense;
+  double get consumption => globalBudget == 0 ? 0 : expense / globalBudget;
   int get daysLeft => daysInMonth(year, month) - now.day;
   double get monthElapsed => now.day / daysInMonth(year, month);
   int get perDay => daysLeft <= 0 ? math.max(0, budgetLeft) : (math.max(0, budgetLeft) / daysLeft / 100).round() * 100;
 
-  int spentIn(String categoryId, [int? y, int? m]) => monthTransactions(y, m)
-      .where((t) => t.isExpense && t.categoryId == categoryId)
-      .fold(0, (a, t) => a + t.amount);
+  int spentIn(String categoryId, [int? y, int? m]) => monthTransactions(y, m).where((t) => t.isExpense && t.categoryId == categoryId).fold(0, (a, t) => a + t.amount);
 
-  Map<String, int> get caps => Map.unmodifiable(_caps);
+  Map<String, int> get caps => Map.unmodifiable(_plan?.caps ?? const <String, int>{});
 
-  List<CategoryBudget> get budgets => [
-        for (final c in expenseCategories) CategoryBudget(c, spentIn(c.id), _caps[c.id] ?? 0),
-      ];
+  List<CategoryBudget> get budgets => [for (final c in expenseCategories) CategoryBudget(c, spentIn(c.id), caps[c.id] ?? 0)];
 
-  List<CategoryBudget> archivedBudgets(ArchivedMonth a) => [
-        for (final c in expenseCategories) CategoryBudget(c, a.spentByCategory[c.id] ?? 0, a.caps[c.id] ?? 0),
-      ];
+  List<CategoryBudget> archivedBudgets(ArchivedMonth a) => [for (final c in expenseCategories) CategoryBudget(c, a.spentByCategory[c.id] ?? 0, a.caps[c.id] ?? 0)];
 
   /// Categories past a threshold, most severe first.
   List<CategoryBudget> get watched {
-    final list = budgets.where((b) => b.needsAttention).toList()
-      ..sort((a, b) => b.ratio.compareTo(a.ratio));
+    final list = budgets.where((b) => b.needsAttention).toList()..sort((a, b) => b.ratio.compareTo(a.ratio));
     return list;
   }
 
   void saveBudget({required int global, required Map<String, int> caps, required bool repeat}) {
-    _globalBudget = global;
-    _caps = Map.of(caps);
+    final key = MonthPlan.key(year, month);
+    final plan = MonthPlan(global: global, caps: Map.of(caps));
+    _plans[key] = plan;
     repeatBudget = repeat;
     notifyListeners();
+    _remote
+      ?..putPlan(key, plan)
+      ..putSettings(_settings);
   }
 
   // ---- Archives ----------------------------------------------------------
-  List<ArchivedMonth> get archives => DemoData.archives.reversed.toList();
+  List<ArchivedMonth>? _archiveCache;
+
+  /// Closed months, oldest first.
+  List<ArchivedMonth> get _archivesAsc => isDemo ? DemoData.archives : _archiveCache ??= _computeArchives();
+
+  List<ArchivedMonth> _computeArchives() {
+    final current = DateTime(year, month);
+    final income = <DateTime, Map<String, int>>{};
+    final spent = <DateTime, Map<String, int>>{};
+    for (final t in _txs) {
+      final m = DateTime(t.date.year, t.date.month);
+      if (!m.isBefore(current)) continue;
+      final bucket = (t.isExpense ? spent : income).putIfAbsent(m, () => {});
+      bucket[t.categoryId] = (bucket[t.categoryId] ?? 0) + t.amount;
+      (t.isExpense ? income : spent).putIfAbsent(m, () => {});
+    }
+    final months = income.keys.toList()..sort();
+    return [for (final m in months) ArchivedMonth(year: m.year, month: m.month, incomeByCategory: income[m]!, spentByCategory: spent[m]!, caps: planFor(m.year, m.month)?.caps ?? const {})];
+  }
+
+  /// Closed months, most recent first.
+  List<ArchivedMonth> get archives => _archivesAsc.reversed.toList();
 
   ArchivedMonth? archive(int y, int m) {
-    for (final a in DemoData.archives) {
+    for (final a in _archivesAsc) {
       if (a.year == y && a.month == m) return a;
     }
     return null;
   }
 
-  ArchivedMonth get lastClosedMonth => DemoData.archives.last;
+  /// Most recent closed month with activity (null for a brand-new account).
+  ArchivedMonth? get lastClosedMonth => _archivesAsc.isEmpty ? null : _archivesAsc.last;
 
   // ---- Savings -----------------------------------------------------------
   List<SavingsGoal> get goals => List.unmodifiable(_goals);
   int get totalSaved => _goals.fold(0, (a, g) => a + g.saved);
   int get savedThisMonth => spentIn('epargne');
 
+  void addGoal({required String name, required int target, required String style, int? monthly, DateTime? deadline}) {
+    final g = SavingsGoal(id: _newId(), name: name.trim(), target: target, saved: 0, style: style, monthly: monthly, deadline: deadline);
+    _goals.add(g);
+    notifyListeners();
+    _remote?.putGoal(g);
+  }
+
   void contribute(SavingsGoal goal, int amount) {
     goal.saved += amount;
-    _txs.add(Transaction(
-      id: 'local-${_idSeq++}',
-      label: 'Versement · ${goal.name}',
-      categoryId: 'epargne',
-      amount: amount,
-      type: TxType.expense,
-      date: now,
-      pendingSync: true,
-    ));
+    final t = Transaction(id: _newId(), label: 'Versement · ${goal.name}', categoryId: 'epargne', amount: amount, type: TxType.expense, date: now, pendingSync: true);
+    _txs.add(t);
     notifyListeners();
+    _remote?.contribute(goal, amount, t);
   }
 
   // ---- Notifications (spec 3.6) -----------------------------------------
-  List<AppNotification> get notifications {
+  List<AppNotification> get notifications => isDemo ? _demoNotifications() : _liveNotifications();
+
+  List<AppNotification> _demoNotifications() {
     final list = <AppNotification>[];
     for (final b in watched) {
       final name = b.category.name;
       final daysTxt = '$daysLeft jours';
       switch (b.level) {
         case BudgetLevel.over when thresholds.contains(100):
-          list.add(AppNotification(title: '$name : budget dépassé (100 %)', body: '${fmt(b.spent)} / ${fmt(b.cap)} FCFA · dépassement de ${fcfa(-b.left)}', time: '20:12', level: AlertLevel.over, group: 'Aujourd’hui', unread: !_notificationsRead, target: '/budgets'));
+          list.add(
+            AppNotification(
+              title: '$name : budget dépassé (100 %)',
+              body: '${fmt(b.spent)} / ${fmt(b.cap)} FCFA · dépassement de ${fcfa(-b.left)}',
+              time: '20:12',
+              level: AlertLevel.over,
+              group: 'Aujourd’hui',
+              unread: !_notificationsRead,
+              target: '/budgets',
+            ),
+          );
         case BudgetLevel.warn90 when thresholds.contains(90):
-          list.add(AppNotification(title: '$name : 90 % atteint', body: 'Il reste ${fcfa(b.left)} pour $daysTxt', time: '09:40', level: AlertLevel.warn90, group: 'Aujourd’hui', unread: !_notificationsRead, target: '/budgets'));
+          list.add(
+            AppNotification(
+              title: '$name : 90 % atteint',
+              body: 'Il reste ${fcfa(b.left)} pour $daysTxt',
+              time: '09:40',
+              level: AlertLevel.warn90,
+              group: 'Aujourd’hui',
+              unread: !_notificationsRead,
+              target: '/budgets',
+            ),
+          );
         case BudgetLevel.warn70 when thresholds.contains(70):
-          list.add(AppNotification(title: '$name : 70 % atteint', body: 'Il reste ${fcfa(b.left)} pour $daysTxt, soit ${fcfa((b.left / math.max(1, daysLeft) / 10).round() * 10)}/jour', time: '12:05', level: AlertLevel.warn70, group: 'Hier', unread: false, target: '/budgets'));
+          list.add(
+            AppNotification(
+              title: '$name : 70 % atteint',
+              body: 'Il reste ${fcfa(b.left)} pour $daysTxt, soit ${fcfa((b.left / math.max(1, daysLeft) / 10).round() * 10)}/jour',
+              time: '12:05',
+              level: AlertLevel.warn70,
+              group: 'Hier',
+              unread: false,
+              target: '/budgets',
+            ),
+          );
         default:
           break;
       }
     }
     if (dailyReminder) {
-      list.add(AppNotification(title: 'Rappel : vos opérations du jour', body: 'Avez-vous noté vos dépenses ? Cela prend 10 secondes.', time: '20:00', level: AlertLevel.reminder, group: 'Hier', unread: !_notificationsRead, target: '/ajout'));
+      list.add(
+        AppNotification(
+          title: 'Rappel : vos opérations du jour',
+          body: 'Avez-vous noté vos dépenses ? Cela prend 10 secondes.',
+          time: '20:00',
+          level: AlertLevel.reminder,
+          group: 'Hier',
+          unread: !_notificationsRead,
+          target: '/ajout',
+        ),
+      );
     }
-    if (monthEndReport) {
-      final a = lastClosedMonth;
-      list.add(AppNotification(title: 'Votre bilan ${_ofMonth(a.month)} est prêt', body: 'Solde du mois ${fcfaSigned(a.balance)} · ${a.respectedCount} budgets sur ${a.caps.length} respectés', time: '08:00', level: AlertLevel.report, group: '${dayNames[DateTime(year, month, 1).weekday - 1]} 1er ${monthNames[month - 1]}', unread: false, target: '/bilan'));
+    final a = lastClosedMonth;
+    if (monthEndReport && a != null) {
+      list.add(
+        AppNotification(
+          title: 'Votre bilan ${_ofMonth(a.month)} est prêt',
+          body: 'Solde du mois ${fcfaSigned(a.balance)} · ${a.respectedCount} budgets sur ${a.cappedCount} respectés',
+          time: '08:00',
+          level: AlertLevel.report,
+          group: '${dayNames[DateTime(year, month, 1).weekday - 1]} 1er ${monthNames[month - 1]}',
+          unread: false,
+          target: '/bilan',
+        ),
+      );
     }
     return list;
+  }
+
+  String _groupLabel(DateTime d) {
+    final day = dayOnly(d);
+    final today = dayOnly(now);
+    if (day == today) return 'Aujourd’hui';
+    if (day == today.subtract(const Duration(days: 1))) return 'Hier';
+    return '${dayNames[d.weekday - 1]} ${d.day == 1 ? '1er' : d.day} ${monthNames[d.month - 1]}';
+  }
+
+  /// Alerts dated from the operation that crossed each threshold.
+  List<AppNotification> _liveNotifications() {
+    final items = <(DateTime, AppNotification)>[];
+    final today = dayOnly(now);
+    for (final b in watched) {
+      final threshold = switch (b.level) {
+        BudgetLevel.over => 100,
+        BudgetLevel.warn90 => 90,
+        BudgetLevel.warn70 => 70,
+        _ => 0,
+      };
+      if (!thresholds.contains(threshold)) continue;
+      final last = monthTransactions().where((t) => t.isExpense && t.categoryId == b.category.id).firstOrNull;
+      final at = last?.date ?? now;
+      final unread = !_notificationsRead && !dayOnly(at).isBefore(today.subtract(const Duration(days: 1)));
+      final name = b.category.name;
+      final n = switch (threshold) {
+        100 => AppNotification(
+          title: '$name : budget dépassé (100 %)',
+          body: '${fmt(b.spent)} / ${fmt(b.cap)} FCFA · dépassement de ${fcfa(-b.left)}',
+          time: hhmm(at),
+          level: AlertLevel.over,
+          group: _groupLabel(at),
+          unread: unread,
+          target: '/budgets',
+        ),
+        90 => AppNotification(
+          title: '$name : 90 % atteint',
+          body: 'Il reste ${fcfa(b.left)} pour $daysLeft jours',
+          time: hhmm(at),
+          level: AlertLevel.warn90,
+          group: _groupLabel(at),
+          unread: unread,
+          target: '/budgets',
+        ),
+        _ => AppNotification(
+          title: '$name : 70 % atteint',
+          body: 'Il reste ${fcfa(b.left)} pour $daysLeft jours, soit ${fcfa((b.left / math.max(1, daysLeft) / 10).round() * 10)}/jour',
+          time: hhmm(at),
+          level: AlertLevel.warn70,
+          group: _groupLabel(at),
+          unread: unread,
+          target: '/budgets',
+        ),
+      };
+      items.add((at, n));
+    }
+    if (dailyReminder) {
+      final at = DateTime(now.year, now.month, now.day, 20).isAfter(now) ? DateTime(now.year, now.month, now.day - 1, 20) : DateTime(now.year, now.month, now.day, 20);
+      items.add((
+        at,
+        AppNotification(
+          title: 'Rappel : vos opérations du jour',
+          body: 'Avez-vous noté vos dépenses ? Cela prend 10 secondes.',
+          time: '20:00',
+          level: AlertLevel.reminder,
+          group: _groupLabel(at),
+          unread: false,
+          target: '/ajout',
+        ),
+      ));
+    }
+    final a = lastClosedMonth;
+    final previous = DateTime(year, month - 1);
+    if (monthEndReport && a != null && a.year == previous.year && a.month == previous.month) {
+      final at = DateTime(year, month, 1, 8);
+      items.add((
+        at,
+        AppNotification(
+          title: 'Votre bilan ${_ofMonth(a.month)} est prêt',
+          body: 'Solde du mois ${fcfaSigned(a.balance)} · ${a.respectedCount} budgets sur ${a.cappedCount} respectés',
+          time: '08:00',
+          level: AlertLevel.report,
+          group: _groupLabel(at),
+          unread: false,
+          target: '/bilan',
+        ),
+      ));
+    }
+    items.sort((x, y) => y.$1.compareTo(x.$1));
+    return [for (final i in items) i.$2];
   }
 
   int get unreadCount => notifications.where((n) => n.unread).length;
@@ -278,10 +648,10 @@ class AppState extends ChangeNotifier {
 
   // ---- Statistics (spec 3.5) ---------------------------------------------
   StatsData stats(StatsPeriod p) => switch (p) {
-        StatsPeriod.week => _weekStats(),
-        StatsPeriod.month => _monthStats(),
-        StatsPeriod.year => _yearStats(),
-      };
+    StatsPeriod.week => _weekStats(),
+    StatsPeriod.month => _monthStats(),
+    StatsPeriod.year => _yearStats(),
+  };
 
   List<Slice> _slices(Map<String, int> byCat) {
     final total = byCat.values.fold(0, (a, b) => a + b);
@@ -289,18 +659,15 @@ class AppState extends ChangeNotifier {
     final sorted = byCat.entries.where((e) => e.value > 0).toList()..sort((a, b) => b.value.compareTo(a.value));
     final top = sorted.take(4).toList();
     final rest = sorted.skip(4).fold(0, (a, e) => a + e.value);
-    return [
-      for (final e in top) Slice(_shortName(e.key), e.value / total),
-      if (rest > 0) Slice('Autres', rest / total),
-    ];
+    return [for (final e in top) Slice(_shortName(e.key), e.value / total), if (rest > 0) Slice('Autres', rest / total)];
   }
 
   String _shortName(String id) => switch (id) {
-        'logement' => 'Logement',
-        'comm' => 'Communication',
-        'autre' => 'Autres dépenses',
-        _ => category(id).name,
-      };
+    'logement' => 'Logement',
+    'comm' => 'Communication',
+    'autre' => 'Autres dépenses',
+    _ => category(id).name,
+  };
 
   String _delta(int current, int reference, String suffix) {
     if (reference == 0) return '—';
@@ -308,15 +675,7 @@ class AppState extends ChangeNotifier {
     return '${d >= 0 ? '+' : minus}${d.abs()} % $suffix';
   }
 
-  List<OverItem> _currentOvers() => [
-        for (final b in watched)
-          OverItem(
-            b.category.name,
-            b.level == BudgetLevel.over ? 'Dépassé de ${fcfa(-b.left)}' : 'Reste ${fcfa(b.left)}',
-            pct(b.ratio),
-            b.level,
-          ),
-      ];
+  List<OverItem> _currentOvers() => [for (final b in watched) OverItem(b.category.name, b.level == BudgetLevel.over ? 'Dépassé de ${fcfa(-b.left)}' : 'Reste ${fcfa(b.left)}', pct(b.ratio), b.level)];
 
   StatsData _weekStats() {
     final today = dayOnly(now);
@@ -335,12 +694,13 @@ class AppState extends ChangeNotifier {
     final caption = first.month == today.month
         ? 'Dépenses du ${first.day} au ${today.day} ${monthNames[today.month - 1]}'
         : 'Dépenses du ${first.day} ${monthAbbr[first.month - 1]} au ${today.day} ${monthAbbr[today.month - 1]}';
+    final prevWeek = isDemo ? DemoData.previousWeekSpent : _expenseBetween(first.subtract(const Duration(days: 7)), first);
     final topCat = byCat.entries.isEmpty ? null : (byCat.entries.toList()..sort((a, b) => b.value.compareTo(a.value))).first;
     return StatsData(
       caption: caption,
       total: total,
-      delta: _delta(total, DemoData.previousWeekSpent, 'vs sem. préc.'),
-      deltaUp: total > DemoData.previousWeekSpent,
+      delta: _delta(total, prevWeek, 'vs sem. préc.'),
+      deltaUp: total > prevWeek,
       chartNote: 'Évolution quotidienne des dépenses',
       bars: [for (final d in days) ChartBar(dayShort[d.weekday - 1], perDay[d]!)],
       income: inc,
@@ -350,34 +710,41 @@ class AppState extends ChangeNotifier {
       insight: total == 0
           ? 'Aucune dépense cette semaine.'
           : 'Le week-end concentre ${(weekend / total * 100).round()} % de vos dépenses de la semaine. '
-              '${topCat == null ? '' : '${_shortName(topCat.key)} est votre premier poste (${fcfa(topCat.value)}).'}',
+                '${topCat == null ? '' : '${_shortName(topCat.key)} est votre premier poste (${fcfa(topCat.value)}).'}',
     );
   }
+
+  /// Expenses of a whole month (the current one so far).
+  int _monthSpent(int y, int m) {
+    if (y == year && m == month) return expense;
+    return archive(y, m)?.spent ?? (isDemo ? DemoData.olderMonthlyExpenses[m] ?? 0 : 0);
+  }
+
+  /// End (exclusive) of the same day-of-month as today, in another month.
+  DateTime _sameDayEnd(int y, int m) => DateTime(y, m, math.min(now.day, daysInMonth(DateTime(y, m).year, DateTime(y, m).month)) + 1);
 
   StatsData _monthStats() {
     final byCat = {for (final c in expenseCategories) c.id: spentIn(c.id)};
     final bars = <ChartBar>[];
     for (var k = 5; k >= 0; k--) {
       final m = DateTime(year, month - k, 1);
-      final a = archive(m.year, m.month);
-      final v = k == 0 ? expense : a?.spent ?? DemoData.olderMonthlyExpenses[m.month] ?? 0;
-      bars.add(ChartBar(monthShort[m.month - 1], v));
+      bars.add(ChartBar(monthShort[m.month - 1], _monthSpent(m.year, m.month)));
     }
+    final prevStart = DateTime(year, month - 1, 1);
+    final prevSameDay = _sameDayEnd(year, month - 1);
+    final lastMonthSameDate = isDemo ? DemoData.lastMonthSameDateSpent : _expenseBetween(prevStart, prevSameDay);
+    final lastMonthTransport = isDemo ? DemoData.lastMonthSameDateTransport : _expenseBetween(prevStart, prevSameDay, 'transport');
     final overs = _currentOvers();
     final over = watched.where((b) => b.level == BudgetLevel.over).toList();
     final transport = spentIn('transport');
-    final transportDelta = ((1 - transport / DemoData.lastMonthSameDateTransport) * 100).round();
-    final first = over.isEmpty
-        ? 'Tous vos budgets sont respectés à ce jour.'
-        : '${over.first.category.name} dépasse déjà son budget de ${fcfa(-over.first.left)}.';
-    final second = transportDelta > 0
-        ? ' Bonne nouvelle : Transport est $transportDelta % en dessous ${_ofMonth(DateTime(year, month - 1).month)} à la même date.'
-        : '';
+    final transportDelta = lastMonthTransport == 0 ? 0 : ((1 - transport / lastMonthTransport) * 100).round();
+    final first = over.isEmpty ? 'Tous vos budgets sont respectés à ce jour.' : '${over.first.category.name} dépasse déjà son budget de ${fcfa(-over.first.left)}.';
+    final second = transportDelta > 0 ? ' Bonne nouvelle : Transport est $transportDelta % en dessous ${_ofMonth(DateTime(year, month - 1).month)} à la même date.' : '';
     return StatsData(
       caption: 'Dépenses ${_ofMonth(month)} (en cours)',
       total: expense,
-      delta: _delta(expense, DemoData.lastMonthSameDateSpent, 'vs le ${now.day} ${monthAbbr[DateTime(year, month - 1).month - 1]}'),
-      deltaUp: expense > DemoData.lastMonthSameDateSpent,
+      delta: _delta(expense, lastMonthSameDate, 'vs le ${now.day} ${monthAbbr[DateTime(year, month - 1).month - 1]}'),
+      deltaUp: expense > lastMonthSameDate,
       chartNote: 'Évolution mensuelle des dépenses',
       bars: bars,
       income: income,
@@ -389,21 +756,39 @@ class AppState extends ChangeNotifier {
   }
 
   StatsData _yearStats() {
-    int monthSpent(int m) => m == month ? expense : archive(year, m)?.spent ?? 0;
-    final q3 = monthSpent(7) + monthSpent(8) + monthSpent(9);
-    final q4 = monthSpent(10) + monthSpent(11) + (month == 12 ? expense : 0);
-    final quarters = [...DemoData.firstHalfQuarters, q3, q4];
+    final quarterCount = (month - 1) ~/ 3 + 1;
+    final quarters = [
+      for (var q = 0; q < quarterCount; q++)
+        isDemo && q < DemoData.firstHalfQuarters.length ? DemoData.firstHalfQuarters[q] : [for (var m = q * 3 + 1; m <= math.min(q * 3 + 3, month); m++) _monthSpent(year, m)].fold(0, (a, b) => a + b),
+    ];
     final total = quarters.fold(0, (a, b) => a + b);
-    final byCat = Map.of(DemoData.firstHalfSpentByCategory);
-    for (final a in DemoData.archives) {
-      a.spentByCategory.forEach((k, v) => byCat[k] = (byCat[k] ?? 0) + v);
+    final yearArchives = _archivesAsc.where((a) => a.year == year).toList();
+    final Map<String, int> byCat;
+    final int inc;
+    if (isDemo) {
+      byCat = Map.of(DemoData.firstHalfSpentByCategory);
+      for (final a in yearArchives) {
+        a.spentByCategory.forEach((k, v) => byCat[k] = (byCat[k] ?? 0) + v);
+      }
+      for (final c in expenseCategories) {
+        byCat[c.id] = (byCat[c.id] ?? 0) + spentIn(c.id);
+      }
+      inc = DemoData.firstHalfIncome + yearArchives.fold<int>(0, (a, m) => a + m.income) + income;
+    } else {
+      byCat = {};
+      var sum = 0;
+      for (final t in _txs.where((t) => t.date.year == year && !t.date.isAfter(now))) {
+        if (t.isExpense) {
+          byCat[t.categoryId] = (byCat[t.categoryId] ?? 0) + t.amount;
+        } else {
+          sum += t.amount;
+        }
+      }
+      inc = sum;
     }
-    for (final c in expenseCategories) {
-      byCat[c.id] = (byCat[c.id] ?? 0) + spentIn(c.id);
-    }
-    final inc = DemoData.firstHalfIncome + DemoData.archives.fold<int>(0, (a, m) => a + m.income) + income;
+    final lastYear = isDemo ? DemoData.lastYearSameDateSpent : _expenseBetween(DateTime(year - 1), _sameDayEnd(year - 1, month));
     final overCount = <String, List<int>>{};
-    for (final a in DemoData.archives) {
+    for (final a in yearArchives) {
       for (final id in a.overCategories) {
         (overCount[id] ??= []).add(a.month);
       }
@@ -412,27 +797,34 @@ class AppState extends ChangeNotifier {
       (overCount[b.category.id] ??= []).add(month);
     }
     final overs = (overCount.entries.toList()..sort((a, b) => b.value.length.compareTo(a.value.length)))
-        .map((e) => OverItem(
-              category(e.key).name,
-              'Dépassé en ${e.value.map((m) => monthNames[m - 1]).join(', ')}',
-              '${e.value.length} mois',
-              e.value.length >= 2 ? BudgetLevel.over : BudgetLevel.warn90,
-            ))
+        .map(
+          (e) =>
+              OverItem(category(e.key).name, 'Dépassé en ${e.value.map((m) => monthNames[m - 1]).join(', ')}', '${e.value.length} mois', e.value.length >= 2 ? BudgetLevel.over : BudgetLevel.warn90),
+        )
         .toList();
-    final peak = DemoData.archives.reduce((a, b) => a.spent >= b.spent ? a : b);
+    final String insight;
+    if (total == 0) {
+      insight = 'Aucune dépense enregistrée cette année pour l’instant.';
+    } else if (yearArchives.isEmpty) {
+      insight = 'Premier mois de suivi : le bilan annuel s’enrichira à chaque mois clôturé.';
+    } else {
+      final peak = yearArchives.reduce((a, b) => a.spent >= b.spent ? a : b);
+      insight =
+          'Votre mois le plus dépensier a été ${monthNames[peak.month - 1]} (${fcfa(peak.spent)}). '
+          'Un objectif d’épargne dédié lisserait ce pic l’an prochain.';
+    }
     return StatsData(
       caption: 'Dépenses $year (à date)',
       total: total,
-      delta: _delta(total, DemoData.lastYearSameDateSpent, 'vs ${year - 1}'),
-      deltaUp: total > DemoData.lastYearSameDateSpent,
+      delta: _delta(total, lastYear, 'vs ${year - 1}'),
+      deltaUp: total > lastYear,
       chartNote: 'Évolution par trimestre',
       bars: [for (var i = 0; i < quarters.length; i++) ChartBar('T${i + 1}', quarters[i])],
       income: inc,
       expense: total,
       slices: _slices(byCat),
       overs: overs,
-      insight: 'Votre mois le plus dépensier a été ${monthNames[peak.month - 1]} (${fcfa(peak.spent)}). '
-          'Un objectif d’épargne dédié lisserait ce pic l’an prochain.',
+      insight: insight,
     );
   }
 
@@ -441,15 +833,17 @@ class AppState extends ChangeNotifier {
     final b = StringBuffer('date;heure;type;categorie;libelle;montant_fcfa;note\n');
     for (final t in monthTransactions().reversed) {
       final d = t.date;
-      b.writeln([
-        '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}',
-        t.hasTime ? hhmm(d) : '',
-        t.isExpense ? 'depense' : 'revenu',
-        category(t.categoryId).name,
-        t.label.replaceAll(';', ','),
-        t.signed,
-        t.note.replaceAll(';', ','),
-      ].join(';'));
+      b.writeln(
+        [
+          '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}',
+          t.hasTime ? hhmm(d) : '',
+          t.isExpense ? 'depense' : 'revenu',
+          category(t.categoryId).name,
+          t.label.replaceAll(';', ','),
+          t.signed,
+          t.note.replaceAll(';', ','),
+        ].join(';'),
+      );
     }
     return b.toString();
   }

@@ -79,10 +79,13 @@ class AppIcon extends StatelessWidget {
     final key = '$path|$hex|$strokeWidth';
     final svg = _cache.putIfAbsent(
       key,
-      () => '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="$hex" '
+      () =>
+          '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="$hex" '
           'stroke-width="$strokeWidth" stroke-linecap="round" stroke-linejoin="round" '
           'stroke-opacity="${(color.a).toStringAsFixed(3)}"><path d="$path"/></svg>',
     );
-    return ExcludeSemantics(child: SvgPicture.string(svg, width: size, height: size));
+    return ExcludeSemantics(
+      child: SvgPicture.string(svg, width: size, height: size),
+    );
   }
 }

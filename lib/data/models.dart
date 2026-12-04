@@ -1,19 +1,12 @@
 import 'package:flutter/material.dart';
 
+import 'catalog.dart';
+
 enum TxType { expense, income }
 
 /// A spending or income category from the spec (section 3.2 / 3.3).
 class Category {
-  const Category({
-    required this.id,
-    required this.name,
-    required this.shortLabel,
-    required this.icon,
-    required this.bg,
-    required this.fg,
-    required this.type,
-    this.fixedCharge = false,
-  });
+  const Category({required this.id, required this.name, required this.shortLabel, required this.icon, required this.bg, required this.fg, required this.type, this.fixedCharge = false});
 
   final String id;
   final String name;
@@ -57,44 +50,50 @@ class Transaction {
 }
 
 class SavingsGoal {
-  SavingsGoal({
-    required this.id,
-    required this.name,
-    required this.target,
-    required this.saved,
-    required this.icon,
-    required this.bg,
-    required this.fg,
-    required this.fill,
-    this.monthly,
-    this.deadlineMonths,
-  });
+  SavingsGoal({required this.id, required this.name, required this.target, required this.saved, required this.style, this.monthly, this.deadline});
 
   final String id;
   final String name;
   final int target;
   int saved;
-  final String icon;
-  final Color bg;
-  final Color fg;
-  final Color fill;
+
+  /// Key into [Catalog.goalStyles].
+  final String style;
 
   /// Planned monthly contribution (open-ended goal).
   final int? monthly;
 
-  /// Months left before the goal date (dated goal).
-  final int? deadlineMonths;
+  /// Month the goal should be reached (dated goal).
+  final DateTime? deadline;
+
+  GoalStyle get look => Catalog.goalStyle(style);
+  String get icon => look.icon;
+  Color get bg => look.bg;
+  Color get fg => look.fg;
+  Color get fill => look.fill;
+
+  /// Whole months between [now] and the deadline (at least 1).
+  int? monthsLeft(DateTime now) {
+    final d = deadline;
+    if (d == null) return null;
+    final m = (d.year - now.year) * 12 + d.month - now.month;
+    return m < 1 ? 1 : m;
+  }
+}
+
+/// Budget of one month: global amount and per-category caps (spec 3.1).
+class MonthPlan {
+  const MonthPlan({required this.global, required this.caps});
+
+  final int global;
+  final Map<String, int> caps;
+
+  static String key(int year, int month) => '$year-${month.toString().padLeft(2, '0')}';
 }
 
 /// A closed month kept for consultation (spec 3.7) and month-end report (spec 3.6).
 class ArchivedMonth {
-  const ArchivedMonth({
-    required this.year,
-    required this.month,
-    required this.incomeByCategory,
-    required this.spentByCategory,
-    required this.caps,
-  });
+  const ArchivedMonth({required this.year, required this.month, required this.incomeByCategory, required this.spentByCategory, required this.caps});
 
   final int year;
   final int month;
@@ -108,23 +107,19 @@ class ArchivedMonth {
   int get balance => income - spent;
   int get saved => spentByCategory['epargne'] ?? 0;
 
-  List<String> get overCategories =>
-      [for (final e in spentByCategory.entries) if (e.value > (caps[e.key] ?? 0)) e.key];
-  int get respectedCount => caps.length - overCategories.length;
+  /// Categories that went past a defined cap (categories without a cap are not judged).
+  List<String> get overCategories => [
+    for (final e in spentByCategory.entries)
+      if ((caps[e.key] ?? 0) > 0 && e.value > caps[e.key]!) e.key,
+  ];
+  int get cappedCount => caps.values.where((v) => v > 0).length;
+  int get respectedCount => cappedCount - overCategories.length;
 }
 
 enum AlertLevel { info, reminder, report, warn70, warn90, over }
 
 class AppNotification {
-  const AppNotification({
-    required this.title,
-    required this.body,
-    required this.time,
-    required this.level,
-    required this.group,
-    required this.unread,
-    required this.target,
-  });
+  const AppNotification({required this.title, required this.body, required this.time, required this.level, required this.group, required this.unread, required this.target});
 
   final String title;
   final String body;

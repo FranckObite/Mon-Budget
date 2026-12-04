@@ -1,0 +1,54 @@
+{
+  "project_info": {
+    "project_number": "118639647967",
+    "project_id": "mon-budget-4c779",
+    "storage_bucket": "mon-budget-4c779.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:118639647967:android:291a42737c231e27299d6a",
+        "android_client_info": {
+          "package_name": "ci.franck.monbudget"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "118639647967-ihvqpclm2a4pks8p5d722kk9q3uukmb3.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "ci.franck.monbudget",
+            "certificate_hash": "7a974a0df8fe72d6cb92a82873ba4b08378a17fb"
+          }
+        },
+        {
+          "client_id": "118639647967-4vsnc81jj4qkp53v1kdd0553dv5otm8l.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAPp0QFg9vC4hRRkusyz3GKU1DKPgUi578"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "118639647967-4vsnc81jj4qkp53v1kdd0553dv5otm8l.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "118639647967-qo341hg546qgr9k70c2i7viliicdfm3e.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "ci.franck.monbudget"
+              }
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

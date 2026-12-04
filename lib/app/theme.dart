@@ -48,12 +48,7 @@ ThemeData buildAppTheme() {
     useMaterial3: true,
     fontFamily: 'PlusJakartaSans',
     scaffoldBackgroundColor: AppColors.background,
-    colorScheme: ColorScheme.fromSeed(
-      seedColor: AppColors.navy,
-      primary: AppColors.navy,
-      secondary: AppColors.teal,
-      surface: AppColors.surface,
-    ),
+    colorScheme: ColorScheme.fromSeed(seedColor: AppColors.navy, primary: AppColors.navy, secondary: AppColors.teal, surface: AppColors.surface),
     splashFactory: InkSparkle.splashFactory,
   );
   return base.copyWith(

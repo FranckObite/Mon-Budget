@@ -59,22 +59,31 @@ class _ExportScreenState extends State<ExportScreen> {
             AppCard(
               radius: 16,
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-              child: Row(children: [
-                const AppIcon(AppIcons.calendar, size: 18),
-                const SizedBox(width: 10),
-                Text('Période', style: ts(14, weight: FontWeight.w500, color: AppColors.muted)),
-                const Spacer(),
-                Text(monthLabel(s.year, s.month), style: ts(14, weight: FontWeight.w700)),
-              ]),
+              child: Row(
+                children: [
+                  const AppIcon(AppIcons.calendar, size: 18),
+                  const SizedBox(width: 10),
+                  Text(
+                    'Période',
+                    style: ts(14, weight: FontWeight.w500, color: AppColors.muted),
+                  ),
+                  const Spacer(),
+                  Text(monthLabel(s.year, s.month), style: ts(14, weight: FontWeight.w700)),
+                ],
+              ),
             ),
             const SizedBox(height: 18),
             Text('Que voulez-vous exporter ?', style: ts(16, weight: FontWeight.w700)),
             const SizedBox(height: 10),
             for (final f in _Format.values) ...[
-              _FormatCard(meta: _meta[f]!, selected: _format == f, onTap: () => setState(() {
-                    _format = f;
-                    _done = null;
-                  })),
+              _FormatCard(
+                meta: _meta[f]!,
+                selected: _format == f,
+                onTap: () => setState(() {
+                  _format = f;
+                  _done = null;
+                }),
+              ),
               const SizedBox(height: 10),
             ],
             const SizedBox(height: 4),
@@ -86,52 +95,82 @@ class _ExportScreenState extends State<ExportScreen> {
                 child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                   decoration: BoxDecoration(color: AppColors.positiveBg, borderRadius: BorderRadius.circular(16)),
-                  child: Row(children: [
-                    const AppIcon(AppIcons.check, size: 18, color: Color(0xFF0B5E49), strokeWidth: 2.2),
-                    const SizedBox(width: 10),
-                    Expanded(child: Text('Fichier prêt : $_done', style: ts(13, weight: FontWeight.w600, color: const Color(0xFF0B5E49)))),
-                  ]),
+                  child: Row(
+                    children: [
+                      const AppIcon(AppIcons.check, size: 18, color: Color(0xFF0B5E49), strokeWidth: 2.2),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          'Fichier prêt : $_done',
+                          style: ts(13, weight: FontWeight.w600, color: const Color(0xFF0B5E49)),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ],
             const SizedBox(height: 26),
-            Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-              Expanded(child: Text('Mois archivés', style: ts(16, weight: FontWeight.w700))),
-              Text('Consultation seule', style: ts(12, weight: FontWeight.w600, color: AppColors.muted)),
-            ]),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Expanded(
+                  child: Text('Mois archivés', style: ts(16, weight: FontWeight.w700)),
+                ),
+                Text(
+                  'Consultation seule',
+                  style: ts(12, weight: FontWeight.w600, color: AppColors.muted),
+                ),
+              ],
+            ),
             const SizedBox(height: 10),
             AppCard(
               radius: 22,
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-              child: Column(children: [
-                for (var i = 0; i < archives.length; i++)
-                  InkWell(
-                    onTap: () => Navigator.of(context).pushNamed(Routes.bilan, arguments: archives[i]),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(vertical: 12),
-                      decoration: BoxDecoration(border: i == archives.length - 1 ? null : const Border(bottom: BorderSide(color: AppColors.hairline))),
-                      child: Row(children: [
-                        Expanded(
-                          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                            Text(monthLabel(archives[i].year, archives[i].month), style: ts(14, weight: FontWeight.w700)),
-                            const SizedBox(height: 2),
-                            Text(
-                              archives[i].overCategories.isEmpty ? 'Tous les budgets respectés' : '${archives[i].respectedCount} budgets sur ${archives[i].caps.length} respectés',
-                              style: ts(12, weight: FontWeight.w600, color: archives[i].respectedCount >= archives[i].caps.length - 2 ? AppColors.okText : AppColors.warn70Text),
-                            ),
-                          ]),
+              child: Column(
+                children: [
+                  for (var i = 0; i < archives.length; i++)
+                    InkWell(
+                      onTap: () => Navigator.of(context).pushNamed(Routes.bilan, arguments: archives[i]),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        decoration: BoxDecoration(
+                          border: i == archives.length - 1 ? null : const Border(bottom: BorderSide(color: AppColors.hairline)),
                         ),
-                        Text(s.mask(fcfaSigned(archives[i].balance)), style: ts(14, weight: FontWeight.w700, color: AppColors.positive, tabular: true)),
-                        const SizedBox(width: 8),
-                        const AppIcon(AppIcons.chevronRight, size: 16, color: AppColors.muted, strokeWidth: 2),
-                      ]),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(monthLabel(archives[i].year, archives[i].month), style: ts(14, weight: FontWeight.w700)),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    archives[i].overCategories.isEmpty ? 'Tous les budgets respectés' : '${archives[i].respectedCount} budgets sur ${archives[i].cappedCount} respectés',
+                                    style: ts(12, weight: FontWeight.w600, color: archives[i].respectedCount >= archives[i].cappedCount - 2 ? AppColors.okText : AppColors.warn70Text),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            Text(
+                              s.mask(fcfaSigned(archives[i].balance)),
+                              style: ts(14, weight: FontWeight.w700, color: AppColors.positive, tabular: true),
+                            ),
+                            const SizedBox(width: 8),
+                            const AppIcon(AppIcons.chevronRight, size: 16, color: AppColors.muted, strokeWidth: 2),
+                          ],
+                        ),
+                      ),
                     ),
-                  ),
-              ]),
+                ],
+              ),
             ),
             const SizedBox(height: 12),
-            Text('Chaque mois est archivé automatiquement à sa clôture et reste consultable à tout moment.',
-                textAlign: TextAlign.center, style: ts(12, color: AppColors.muted, height: 1.45)),
+            Text(
+              'Chaque mois est archivé automatiquement à sa clôture et reste consultable à tout moment.',
+              textAlign: TextAlign.center,
+              style: ts(12, color: AppColors.muted, height: 1.45),
+            ),
           ],
         ),
       ),
@@ -155,33 +194,53 @@ class _FormatCard extends StatelessWidget {
         onTap: onTap,
         border: Border.all(color: selected ? AppColors.navy : Colors.transparent, width: 2),
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-        child: Row(children: [
-          Container(
-            width: 44,
-            height: 44,
-            decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(13)),
-            child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-              AppIcon(AppIcons.file, size: 18, color: fg),
-              Text(ext, style: ts(9, weight: FontWeight.w800, color: fg, letterSpacing: 0.3)),
-            ]),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(title, style: ts(14, weight: FontWeight.w700)),
-              const SizedBox(height: 2),
-              Text(desc, style: ts(12, color: AppColors.muted, height: 1.4)),
-            ]),
-          ),
-          const SizedBox(width: 8),
-          Container(
-            width: 22,
-            height: 22,
-            decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: selected ? AppColors.navy : AppColors.chartIdle, width: 2)),
-            alignment: Alignment.center,
-            child: selected ? Container(width: 10, height: 10, decoration: const BoxDecoration(color: AppColors.navy, shape: BoxShape.circle)) : null,
-          ),
-        ]),
+        child: Row(
+          children: [
+            Container(
+              width: 44,
+              height: 44,
+              decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(13)),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  AppIcon(AppIcons.file, size: 18, color: fg),
+                  Text(
+                    ext,
+                    style: ts(9, weight: FontWeight.w800, color: fg, letterSpacing: 0.3),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title, style: ts(14, weight: FontWeight.w700)),
+                  const SizedBox(height: 2),
+                  Text(desc, style: ts(12, color: AppColors.muted, height: 1.4)),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            Container(
+              width: 22,
+              height: 22,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                border: Border.all(color: selected ? AppColors.navy : AppColors.chartIdle, width: 2),
+              ),
+              alignment: Alignment.center,
+              child: selected
+                  ? Container(
+                      width: 10,
+                      height: 10,
+                      decoration: const BoxDecoration(color: AppColors.navy, shape: BoxShape.circle),
+                    )
+                  : null,
+            ),
+          ],
+        ),
       ),
     );
   }

@@ -16,7 +16,7 @@ String fmt(num value) {
 }
 
 /// Signed amount: "+650 000" / "−351 000".
-String fmtSigned(num value) => (value < 0 ? minus : '+') + fmt(value);
+String fmtSigned(num value) => value == 0 ? '0' : (value < 0 ? minus : '+') + fmt(value);
 
 /// "12 500 FCFA".
 String fcfa(num value) => '${fmt(value)}${_nbsp}FCFA';

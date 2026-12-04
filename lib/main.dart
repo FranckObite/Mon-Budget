@@ -1,21 +1,54 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'app/router.dart';
 import 'app/theme.dart';
 import 'data/app_state.dart';
+import 'data/auth_service.dart';
+import 'data/firestore_store.dart';
+import 'firebase_options.dart';
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   SystemChrome.setSystemUIOverlayStyle(SystemUiOverlayStyle.dark.copyWith(statusBarColor: Colors.transparent));
-  runApp(MonBudgetApp(state: AppState()));
+  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+  FirebaseFirestore.instance.settings = const Settings(persistenceEnabled: true, cacheSizeBytes: Settings.CACHE_SIZE_UNLIMITED);
+
+  final auth = AuthService();
+  final state = AppState.live(auth: auth);
+  final navigator = GlobalKey<NavigatorState>();
+
+  void bind(User? user) {
+    if (user == null) {
+      final wasSignedIn = state.account != null;
+      state.unbindAccount();
+      if (wasSignedIn) navigator.currentState?.pushNamedAndRemoveUntil(Routes.connexion, (_) => false);
+      return;
+    }
+    final name = (user.displayName?.trim().isNotEmpty ?? false) ? user.displayName!.trim() : (user.email ?? '').split('@').first;
+    final account = Account(uid: user.uid, name: name, email: user.email);
+    if (state.account?.uid == user.uid) {
+      state.updateAccount(account);
+    } else {
+      state.bindAccount(account, FirestoreStore(uid: user.uid, name: name, email: user.email));
+    }
+  }
+
+  bind(auth.currentUser);
+  auth.userChanges.listen(bind);
+
+  runApp(MonBudgetApp(state: state, navigatorKey: navigator, initialRoute: auth.currentUser == null ? Routes.connexion : Routes.home));
 }
 
 class MonBudgetApp extends StatelessWidget {
-  const MonBudgetApp({super.key, required this.state, this.initialRoute = Routes.connexion});
+  const MonBudgetApp({super.key, required this.state, this.initialRoute = Routes.connexion, this.navigatorKey});
 
   final AppState state;
   final String initialRoute;
+  final GlobalKey<NavigatorState>? navigatorKey;
 
   @override
   Widget build(BuildContext context) {
@@ -23,6 +56,7 @@ class MonBudgetApp extends StatelessWidget {
       state: state,
       child: MaterialApp(
         title: 'Mon Budget',
+        navigatorKey: navigatorKey,
         debugShowCheckedModeBanner: false,
         theme: buildAppTheme(),
         locale: const Locale('fr'),

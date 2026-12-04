@@ -1,0 +1,147 @@
+import 'dart:async';
+
+import 'package:cloud_firestore/cloud_firestore.dart' hide Transaction;
+import 'package:flutter/foundation.dart';
+
+import 'app_state.dart';
+import 'models.dart';
+
+/// Firestore storage of one account, under `users/{uid}`:
+///
+/// * `users/{uid}`: profile and `settings` map;
+/// * `transactions/{id}`: operations (loaded from 1 January of last year, enough
+///   for every comparison the statistics make);
+/// * `plans/{yyyy-mm}`: monthly budget;
+/// * `goals/{id}`: savings goals.
+///
+/// Firestore keeps a local cache: the app reads and writes offline, and a
+/// write stays "pending" (`hasPendingWrites`) until the server confirms it.
+class FirestoreStore implements RemoteStore {
+  FirestoreStore({required this.uid, required this.name, this.email, FirebaseFirestore? db}) : _db = db ?? FirebaseFirestore.instance;
+
+  final String uid;
+  final String name;
+  final String? email;
+  final FirebaseFirestore _db;
+  final _subs = <StreamSubscription<Object?>>[];
+
+  DocumentReference<Map<String, dynamic>> get _user => _db.collection('users').doc(uid);
+  CollectionReference<Map<String, dynamic>> get _txs => _user.collection('transactions');
+  CollectionReference<Map<String, dynamic>> get _plans => _user.collection('plans');
+  CollectionReference<Map<String, dynamic>> get _goals => _user.collection('goals');
+
+  @override
+  void start(RemoteListener l) {
+    _run(_user.set({'name': name, 'email': email, 'lastSeen': FieldValue.serverTimestamp()}, SetOptions(merge: true)));
+
+    final since = DateTime(DateTime.now().year - 1);
+    _subs
+      ..add(
+        _txs
+            .where('date', isGreaterThanOrEqualTo: Timestamp.fromDate(since))
+            .snapshots(includeMetadataChanges: true)
+            .listen((q) => l.onTransactions([for (final d in q.docs) ?_tx(d)], fromServer: !q.metadata.isFromCache), onError: _log),
+      )
+      ..add(_plans.snapshots().listen((q) => l.onPlans({for (final d in q.docs) d.id: _plan(d.data())}), onError: _log))
+      ..add(_goals.orderBy('createdAt').snapshots().listen((q) => l.onGoals([for (final d in q.docs) _goal(d)]), onError: _log))
+      ..add(_user.snapshots().listen((d) => l.onSettings((d.data()?['settings'] as Map?)?.cast<String, Object?>()), onError: _log));
+  }
+
+  @override
+  Future<void> dispose() async {
+    for (final s in _subs) {
+      await s.cancel();
+    }
+    _subs.clear();
+  }
+
+  @override
+  String newId() => _txs.doc().id;
+
+  @override
+  void putTransaction(Transaction t) => _run(_txs.doc(t.id).set(_txData(t)));
+
+  @override
+  void putPlan(String key, MonthPlan plan) => _run(_plans.doc(key).set({'global': plan.global, 'caps': plan.caps}));
+
+  @override
+  void putGoal(SavingsGoal g) => _run(
+    _goals.doc(g.id).set({
+      'name': g.name,
+      'target': g.target,
+      'saved': g.saved,
+      'style': g.style,
+      'monthly': g.monthly,
+      'deadline': g.deadline == null ? null : Timestamp.fromDate(g.deadline!),
+      'createdAt': FieldValue.serverTimestamp(),
+    }),
+  );
+
+  @override
+  void contribute(SavingsGoal goal, int amount, Transaction t) {
+    final batch = _db.batch()
+      ..update(_goals.doc(goal.id), {'saved': FieldValue.increment(amount)})
+      ..set(_txs.doc(t.id), _txData(t));
+    _run(batch.commit());
+  }
+
+  @override
+  void putSettings(Map<String, Object?> settings) => _run(_user.set({'settings': settings}, SetOptions(merge: true)));
+
+  @override
+  Future<void> sync() async {
+    await _db.enableNetwork();
+    await _db.waitForPendingWrites();
+  }
+
+  // ---- Mapping -----------------------------------------------------------
+
+  Map<String, Object?> _txData(Transaction t) => {
+    'label': t.label,
+    'categoryId': t.categoryId,
+    'amount': t.amount,
+    'type': t.isExpense ? 'expense' : 'income',
+    'date': Timestamp.fromDate(t.date),
+    'hasTime': t.hasTime,
+    'note': t.note,
+    'createdAt': FieldValue.serverTimestamp(),
+  };
+
+  /// Skips malformed documents rather than breaking the whole list.
+  static Transaction? _tx(DocumentSnapshot<Map<String, dynamic>> d) {
+    final m = d.data();
+    if (m == null || m['date'] is! Timestamp || m['amount'] is! num) return null;
+    return Transaction(
+      id: d.id,
+      label: m['label'] as String? ?? '',
+      categoryId: m['categoryId'] as String? ?? 'autre',
+      amount: (m['amount'] as num).toInt(),
+      type: m['type'] == 'income' ? TxType.income : TxType.expense,
+      date: (m['date'] as Timestamp).toDate(),
+      hasTime: m['hasTime'] as bool? ?? true,
+      note: m['note'] as String? ?? '',
+      pendingSync: d.metadata.hasPendingWrites,
+    );
+  }
+
+  static MonthPlan _plan(Map<String, dynamic> m) =>
+      MonthPlan(global: (m['global'] as num?)?.toInt() ?? 0, caps: {for (final e in ((m['caps'] as Map?) ?? const {}).entries) e.key as String: (e.value as num).toInt()});
+
+  static SavingsGoal _goal(DocumentSnapshot<Map<String, dynamic>> d) {
+    final m = d.data()!;
+    return SavingsGoal(
+      id: d.id,
+      name: m['name'] as String? ?? '',
+      target: (m['target'] as num?)?.toInt() ?? 0,
+      saved: (m['saved'] as num?)?.toInt() ?? 0,
+      style: m['style'] as String? ?? 'secu',
+      monthly: (m['monthly'] as num?)?.toInt(),
+      deadline: (m['deadline'] as Timestamp?)?.toDate(),
+    );
+  }
+
+  /// Writes resolve only once the server confirms: never await them in the UI.
+  static void _run(Future<void> write) => write.catchError(_log);
+
+  static void _log(Object e) => debugPrint('Firestore: $e');
+}

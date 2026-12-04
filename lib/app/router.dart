@@ -74,11 +74,7 @@ class HomeShell extends StatelessWidget {
       valueListenable: tab,
       builder: (context, index, _) => Scaffold(
         body: IndexedStack(index: index, children: const [AccueilScreen(), BudgetsScreen(), EpargneScreen(), StatsScreen()]),
-        bottomNavigationBar: BottomNav(
-          index: index,
-          onTab: (i) => tab.value = i,
-          onAdd: () => Navigator.of(context).pushNamed(Routes.ajout),
-        ),
+        bottomNavigationBar: BottomNav(index: index, onTab: (i) => tab.value = i, onAdd: () => Navigator.of(context).pushNamed(Routes.ajout)),
       ),
     );
   }

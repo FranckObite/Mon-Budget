@@ -11,12 +11,7 @@ class BottomNav extends StatelessWidget {
   final ValueChanged<int> onTab;
   final VoidCallback onAdd;
 
-  static const _items = [
-    (AppIcons.navHome, 'Accueil'),
-    (AppIcons.navBudgets, 'Budgets'),
-    (AppIcons.navSavings, 'Épargne'),
-    (AppIcons.navStats, 'Stats'),
-  ];
+  static const _items = [(AppIcons.navHome, 'Accueil'), (AppIcons.navBudgets, 'Budgets'), (AppIcons.navSavings, 'Épargne'), (AppIcons.navStats, 'Stats')];
 
   @override
   Widget build(BuildContext context) {
@@ -36,11 +31,17 @@ class BottomNav extends StatelessWidget {
             radius: 32,
             child: Padding(
               padding: const EdgeInsets.only(top: 10),
-              child: Column(mainAxisSize: MainAxisSize.min, children: [
-                AppIcon(icon, size: 24, color: color, strokeWidth: active ? 2 : 1.8),
-                const SizedBox(height: 4),
-                Text(label, style: ts(11, weight: active ? FontWeight.w700 : FontWeight.w500, color: color)),
-              ]),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  AppIcon(icon, size: 24, color: color, strokeWidth: active ? 2 : 1.8),
+                  const SizedBox(height: 4),
+                  Text(
+                    label,
+                    style: ts(11, weight: active ? FontWeight.w700 : FontWeight.w500, color: color),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -50,35 +51,45 @@ class BottomNav extends StatelessWidget {
     return Container(
       height: 78 + bottomInset,
       padding: EdgeInsets.only(bottom: bottomInset, left: 8, right: 8),
-      decoration: const BoxDecoration(color: AppColors.surface, border: Border(top: BorderSide(color: AppColors.divider))),
-      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        tab(0),
-        tab(1),
-        Expanded(
-          child: Padding(
-            padding: const EdgeInsets.only(top: 6),
-            child: Center(
-              child: Semantics(
-                button: true,
-                label: 'Ajouter une opération',
-                excludeSemantics: true,
-                child: Material(
-                  color: AppColors.teal,
-                  borderRadius: BorderRadius.circular(18),
-                  elevation: 0,
-                  child: InkWell(
+      decoration: const BoxDecoration(
+        color: AppColors.surface,
+        border: Border(top: BorderSide(color: AppColors.divider)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          tab(0),
+          tab(1),
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Center(
+                child: Semantics(
+                  button: true,
+                  label: 'Ajouter une opération',
+                  excludeSemantics: true,
+                  child: Material(
+                    color: AppColors.teal,
                     borderRadius: BorderRadius.circular(18),
-                    onTap: onAdd,
-                    child: const SizedBox(width: 56, height: 56, child: Center(child: AppIcon(AppIcons.plus, size: 26, color: Colors.white, strokeWidth: 2.2))),
+                    elevation: 0,
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(18),
+                      onTap: onAdd,
+                      child: const SizedBox(
+                        width: 56,
+                        height: 56,
+                        child: Center(child: AppIcon(AppIcons.plus, size: 26, color: Colors.white, strokeWidth: 2.2)),
+                      ),
+                    ),
                   ),
                 ),
               ),
             ),
           ),
-        ),
-        tab(2),
-        tab(3),
-      ]),
+          tab(2),
+          tab(3),
+        ],
+      ),
     );
   }
 }
