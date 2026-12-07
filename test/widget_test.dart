@@ -9,6 +9,7 @@ import 'package:mon_budget/data/catalog.dart';
 import 'package:mon_budget/data/models.dart';
 import 'package:mon_budget/data/onboarding_prefs.dart';
 import 'package:mon_budget/main.dart';
+import 'package:mon_budget/screens/ajout_screen.dart';
 import 'package:mon_budget/widgets/common.dart';
 
 /// In-memory stand-in for Firestore that records every write.
@@ -266,6 +267,22 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
       expect(find.textContaining('250\u00A0000'), findsWidgets);
+    });
+
+    testWidgets('home flow cards open the add screen on the matching tab', (tester) async {
+      Semantics selectedSegment(String label) => tester.widget<Semantics>(
+        find.ancestor(of: find.text(label), matching: find.byWidgetPredicate((w) => w is Semantics && w.properties.selected != null)).first,
+      );
+      await pump(tester, Routes.home);
+      for (final (card, tab, other) in [('Revenus', 'Revenu', 'Dépense'), ('Dépenses', 'Dépense', 'Revenu')]) {
+        await tester.tap(find.text(card));
+        await tester.pumpAndSettle();
+        expect(find.byType(AjoutScreen), findsOneWidget);
+        expect(selectedSegment(tab).properties.selected, isTrue);
+        expect(selectedSegment(other).properties.selected, isFalse);
+        tester.state<NavigatorState>(find.byType(Navigator).first).pop();
+        await tester.pumpAndSettle();
+      }
     });
 
     testWidgets('a category created from the add screen is selected', (tester) async {

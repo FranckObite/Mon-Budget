@@ -23,11 +23,11 @@ class AccueilScreen extends StatelessWidget {
         Row(
           children: [
             Expanded(
-              child: _FlowCard(label: 'Revenus', value: s.mask(fmtSigned(s.income)), icon: AppIcons.arrowUpRight, bg: AppColors.positiveBg, fg: AppColors.positive),
+              child: _FlowCard(label: 'Revenus', value: s.mask(fmtSigned(s.income)), icon: AppIcons.arrowUpRight, bg: AppColors.positiveBg, fg: AppColors.positive, type: TxType.income),
             ),
             const SizedBox(width: 12),
             Expanded(
-              child: _FlowCard(label: 'Dépenses', value: s.mask(fmtSigned(-s.expense)), icon: AppIcons.arrowDownLeft, bg: AppColors.negativeBg, fg: AppColors.negative),
+              child: _FlowCard(label: 'Dépenses', value: s.mask(fmtSigned(-s.expense)), icon: AppIcons.arrowDownLeft, bg: AppColors.negativeBg, fg: AppColors.negative, type: TxType.expense),
             ),
           ],
         ),
@@ -248,7 +248,10 @@ class _NoBudgetHero extends StatelessWidget {
 }
 
 class _FlowCard extends StatelessWidget {
-  const _FlowCard({required this.label, required this.value, required this.icon, required this.bg, required this.fg});
+  const _FlowCard({required this.label, required this.value, required this.icon, required this.bg, required this.fg, required this.type});
+
+  /// Tab the add screen opens on when the card is tapped.
+  final TxType type;
   final String label;
   final String value;
   final String icon;
@@ -256,27 +259,30 @@ class _FlowCard extends StatelessWidget {
   final Color fg;
 
   @override
-  Widget build(BuildContext context) => AppCard(
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
-            IconTile(icon: icon, bg: bg, fg: fg, size: 28, radius: 9, iconSize: 16),
-            const SizedBox(width: 8),
-            Text(
-              label,
-              style: ts(13, weight: FontWeight.w500, color: AppColors.muted),
-            ),
-          ],
-        ),
-        const SizedBox(height: 10),
-        FittedBox(
-          fit: BoxFit.scaleDown,
-          alignment: Alignment.centerLeft,
-          child: Amount(value, size: 20, unitSize: 12, color: fg, weight: FontWeight.w700),
-        ),
-      ],
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    hint: type == TxType.income ? 'Ajouter un revenu' : 'Ajouter une dépense',
+    child: AppCard(
+      onTap: () => Navigator.of(context).pushNamed(Routes.ajout, arguments: type),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              IconTile(icon: icon, bg: bg, fg: fg, size: 28, radius: 9, iconSize: 16),
+              const SizedBox(width: 8),
+              Expanded(child: Text(label, style: ts(13, weight: FontWeight.w500, color: AppColors.muted))),
+              AppIcon(AppIcons.plus, size: 16, color: fg, strokeWidth: 2.2),
+            ],
+          ),
+          const SizedBox(height: 10),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Amount(value, size: 20, unitSize: 12, color: fg, weight: FontWeight.w700),
+          ),
+        ],
+      ),
     ),
   );
 }

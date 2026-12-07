@@ -10,7 +10,10 @@ import '../widgets/common.dart';
 
 /// 2 · Nouvelle opération — saisie rapide, fonctionne hors connexion.
 class AjoutScreen extends StatefulWidget {
-  const AjoutScreen({super.key});
+  const AjoutScreen({super.key, this.initialType = TxType.expense});
+
+  /// Tab shown on opening: the home cards open it on Revenu or Dépense.
+  final TxType initialType;
 
   @override
   State<AjoutScreen> createState() => _AjoutScreenState();
@@ -19,9 +22,9 @@ class AjoutScreen extends StatefulWidget {
 enum _DateChoice { today, yesterday, other }
 
 class _AjoutScreenState extends State<AjoutScreen> {
-  TxType _type = TxType.expense;
+  late TxType _type = widget.initialType;
   String _amount = '';
-  String _cat = 'alim';
+  late String _cat = _type == TxType.expense ? 'alim' : 'salaire';
   _DateChoice _date = _DateChoice.today;
   DateTime? _otherDate;
   final _note = TextEditingController();
