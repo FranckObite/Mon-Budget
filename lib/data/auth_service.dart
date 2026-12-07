@@ -1,6 +1,9 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 
+import '../app/format.dart';
+import '../l10n/l10n.dart';
+
 /// Sign-in failure with a message ready to show to the user.
 class AuthFailure implements Exception {
   const AuthFailure(this.message);
@@ -29,7 +32,11 @@ class AuthService {
     await cred.user?.updateDisplayName(name.trim());
   });
 
-  Future<void> sendPasswordReset(String email) => _guard(() => _auth.sendPasswordResetEmail(email: email.trim()));
+  /// The reset e-mail is written in the app language.
+  Future<void> sendPasswordReset(String email) => _guard(() async {
+    await _auth.setLanguageCode(AppFormat.lang);
+    await _auth.sendPasswordResetEmail(email: email.trim());
+  });
 
   /// Returns false when the user closed the Google account picker.
   Future<bool> signInWithGoogle() async {
@@ -38,12 +45,12 @@ class AuthService {
       await (_googleReady ??= google.initialize());
       final account = await google.authenticate();
       final idToken = account.authentication.idToken;
-      if (idToken == null) throw const AuthFailure('Google n’a pas renvoyé d’identité. Réessayez.');
+      if (idToken == null) throw AuthFailure(tr.authGoogleNoIdentity);
       await _guard(() => _auth.signInWithCredential(GoogleAuthProvider.credential(idToken: idToken)));
       return true;
     } on GoogleSignInException catch (e) {
       if (e.code == GoogleSignInExceptionCode.canceled || e.code == GoogleSignInExceptionCode.interrupted) return false;
-      throw AuthFailure('Connexion Google impossible (${e.code.name}). Réessayez.');
+      throw AuthFailure(tr.authGoogleFailed(e.code.name));
     }
   }
 
@@ -61,15 +68,15 @@ class AuthService {
   }
 
   static String _message(String code) => switch (code) {
-    'invalid-email' => 'Cette adresse e-mail n’est pas valide.',
-    'user-disabled' => 'Ce compte a été désactivé.',
-    'user-not-found' || 'wrong-password' || 'invalid-credential' => 'E-mail ou mot de passe incorrect.',
-    'email-already-in-use' => 'Un compte existe déjà avec cet e-mail. Connectez-vous.',
-    'weak-password' => 'Mot de passe trop faible : au moins 6 caractères.',
-    'account-exists-with-different-credential' => 'Cet e-mail est déjà utilisé avec une autre méthode de connexion.',
-    'too-many-requests' => 'Trop de tentatives. Réessayez dans quelques minutes.',
-    'network-request-failed' => 'Pas de connexion Internet. La première connexion nécessite le réseau.',
-    'operation-not-allowed' => 'Cette méthode de connexion n’est pas activée.',
-    _ => 'Connexion impossible ($code). Réessayez.',
+    'invalid-email' => tr.authInvalidEmail,
+    'user-disabled' => tr.authUserDisabled,
+    'user-not-found' || 'wrong-password' || 'invalid-credential' => tr.authWrongCredentials,
+    'email-already-in-use' => tr.authEmailInUse,
+    'weak-password' => tr.authWeakPassword,
+    'account-exists-with-different-credential' => tr.authOtherMethod,
+    'too-many-requests' => tr.authTooMany,
+    'network-request-failed' => tr.authNetwork,
+    'operation-not-allowed' => tr.authNotEnabled,
+    _ => tr.authUnknown(code),
   };
 }

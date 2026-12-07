@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../app/icons.dart';
 import '../app/theme.dart';
+import '../l10n/l10n.dart';
 
 /// Bottom bar from the mockups: 4 tabs and a central teal "+" button.
 class BottomNav extends StatelessWidget {
@@ -11,13 +12,13 @@ class BottomNav extends StatelessWidget {
   final ValueChanged<int> onTab;
   final VoidCallback onAdd;
 
-  static const _items = [(AppIcons.navHome, 'Accueil'), (AppIcons.navBudgets, 'Budgets'), (AppIcons.navSavings, 'Épargne'), (AppIcons.navStats, 'Stats')];
-
   @override
   Widget build(BuildContext context) {
     final bottomInset = MediaQuery.paddingOf(context).bottom;
+    final l = context.l10n;
+    final items = [(AppIcons.navHome, l.navHome), (AppIcons.navBudgets, l.navBudgets), (AppIcons.navSavings, l.navSavings), (AppIcons.navStats, l.navStats)];
     Widget tab(int i) {
-      final (icon, label) = _items[i];
+      final (icon, label) = items[i];
       final active = i == index;
       final color = active ? AppColors.navy : AppColors.muted;
       return Expanded(
@@ -66,7 +67,7 @@ class BottomNav extends StatelessWidget {
               child: Center(
                 child: Semantics(
                   button: true,
-                  label: 'Ajouter une opération',
+                  label: l.addTransaction,
                   excludeSemantics: true,
                   child: Material(
                     color: AppColors.teal,

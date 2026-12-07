@@ -5,6 +5,7 @@ import '../app/theme.dart';
 import '../data/app_state.dart';
 import '../data/catalog.dart';
 import '../data/models.dart';
+import '../l10n/l10n.dart';
 import 'common.dart';
 
 /// Opens the « Nouvelle catégorie » form. Resolves to the created category,
@@ -86,25 +87,26 @@ class _NewCategorySheetState extends State<_NewCategorySheet> {
     }
     final s = AppScope.read(context);
     final uses = s.usesOf(old.id);
-    final ops = uses == 0 ? 'Aucune opération n’est classée dans cette catégorie pour le moment.' : uses == 1 ? 'Son opération, son budget et ses statistiques suivront automatiquement.' : 'Ses $uses opérations, son budget et ses statistiques suivront automatiquement.';
+    final l = context.l10n;
+    final ops = uses == 0 ? l.catOpsNone : l.catOpsFollow(uses);
     final ok = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         backgroundColor: AppColors.surface,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-        title: Text(renamed ? 'Renommer la catégorie ?' : 'Enregistrer les modifications ?', style: ts(17, weight: FontWeight.w700)),
+        title: Text(renamed ? l.catRenameTitle : l.catSaveChangesTitle, style: ts(17, weight: FontWeight.w700)),
         content: Text.rich(
           TextSpan(
             style: ts(14, color: AppColors.slate, height: 1.45),
             children: [
               if (renamed) ...[
-                const TextSpan(text: '« '),
+                TextSpan(text: l.catRenameOpen),
                 TextSpan(text: old.name, style: ts(14, weight: FontWeight.w700, color: AppColors.ink)),
-                const TextSpan(text: ' » deviendra « '),
+                TextSpan(text: l.catRenameMiddle),
                 TextSpan(text: name, style: ts(14, weight: FontWeight.w700, color: AppColors.ink)),
-                const TextSpan(text: ' ».\n\n'),
+                TextSpan(text: l.catRenameClose),
               ] else
-                const TextSpan(text: 'La nouvelle icône et la nouvelle couleur seront utilisées partout.\n\n'),
+                TextSpan(text: l.catNewLook),
               TextSpan(text: ops),
             ],
           ),
@@ -112,25 +114,26 @@ class _NewCategorySheetState extends State<_NewCategorySheet> {
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
-            child: Text('Annuler', style: ts(14, weight: FontWeight.w600, color: AppColors.slate)),
+            child: Text(l.cancel, style: ts(14, weight: FontWeight.w600, color: AppColors.slate)),
           ),
           TextButton(
             onPressed: () => Navigator.of(context).pop(true),
-            child: Text(renamed ? 'Renommer' : 'Enregistrer', style: ts(14, weight: FontWeight.w700, color: AppColors.teal)),
+            child: Text(renamed ? l.rename : l.save, style: ts(14, weight: FontWeight.w700, color: AppColors.teal)),
           ),
         ],
       ),
     );
     if (ok != true || !mounted) return;
     final c = s.updateCategory(old.id, name: name, icon: _icon, color: _color);
-    if (c == null) return setState(() => _error = s.categoryNameProblem(name, _type, renaming: old.id) ?? 'Modification impossible.');
+    if (c == null) return setState(() => _error = s.categoryNameProblem(name, _type, renaming: old.id) ?? l.catEditFailed);
     Navigator.of(context).pop(c);
   }
 
   @override
   Widget build(BuildContext context) {
-    final (_, bg, fg) = Catalog.categoryColors[_color]!;
+    final (bg, fg) = Catalog.categoryColors[_color]!;
     final name = _name.text.trim();
+    final l = context.l10n;
     return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
       child: SingleChildScrollView(
@@ -139,11 +142,11 @@ class _NewCategorySheetState extends State<_NewCategorySheet> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(widget.editing == null ? 'Nouvelle catégorie' : 'Modifier la catégorie', style: ts(20, weight: FontWeight.w800)),
+            Text(widget.editing == null ? l.catNewTitle : l.catEditTitle, style: ts(20, weight: FontWeight.w800)),
             const SizedBox(height: 14),
             if (!widget.lockType) ...[
               Segmented<TxType>(
-                items: const [(TxType.expense, 'Dépense'), (TxType.income, 'Revenu')],
+                items: [(TxType.expense, l.expense), (TxType.income, l.income)],
                 value: _type,
                 selectedColor: _type == TxType.expense ? AppColors.navy : AppColors.positive,
                 onChanged: (v) => setState(() {
@@ -153,7 +156,7 @@ class _NewCategorySheetState extends State<_NewCategorySheet> {
               ),
               const SizedBox(height: 14),
             ],
-            const FieldLabel('Nom de la catégorie'),
+            FieldLabel(l.catNameLabel),
             TextField(
               controller: _name,
               style: ts(15),
@@ -161,10 +164,10 @@ class _NewCategorySheetState extends State<_NewCategorySheet> {
               textCapitalization: TextCapitalization.sentences,
               textInputAction: TextInputAction.done,
               onSubmitted: (_) => _save(),
-              decoration: fieldDecoration('ex. Tontine, Scolarité, Famille').copyWith(counterText: ''),
+              decoration: fieldDecoration(l.catNameHint).copyWith(counterText: ''),
             ),
             const SizedBox(height: 14),
-            const FieldLabel('Icône'),
+            FieldLabel(l.catIconLabel),
             GridView.count(
               crossAxisCount: 6,
               shrinkWrap: true,
@@ -174,18 +177,18 @@ class _NewCategorySheetState extends State<_NewCategorySheet> {
               children: [
                 for (final e in Catalog.categoryIcons.entries)
                   _Choice(
-                    label: e.value.$1,
+                    label: Catalog.iconLabel(e.key),
                     selected: e.key == _icon,
                     onTap: () => setState(() => _icon = e.key),
                     bg: e.key == _icon ? bg : AppColors.background,
                     border: e.key == _icon ? fg : Colors.transparent,
                     radius: 12,
-                    child: AppIcon(e.value.$2, size: 20, color: e.key == _icon ? fg : AppColors.slate),
+                    child: AppIcon(e.value, size: 20, color: e.key == _icon ? fg : AppColors.slate),
                   ),
               ],
             ),
             const SizedBox(height: 14),
-            const FieldLabel('Couleur'),
+            FieldLabel(l.catColorLabel),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
@@ -194,13 +197,13 @@ class _NewCategorySheetState extends State<_NewCategorySheet> {
                     width: 38,
                     height: 38,
                     child: _Choice(
-                      label: e.value.$1,
+                      label: Catalog.colorLabel(e.key),
                       selected: e.key == _color,
                       onTap: () => setState(() => _color = e.key),
-                      bg: e.value.$2,
-                      border: e.key == _color ? e.value.$3 : Colors.transparent,
+                      bg: e.value.$1,
+                      border: e.key == _color ? e.value.$2 : Colors.transparent,
                       radius: 19,
-                      child: Container(width: 16, height: 16, decoration: BoxDecoration(color: e.value.$3, shape: BoxShape.circle)),
+                      child: Container(width: 16, height: 16, decoration: BoxDecoration(color: e.value.$2, shape: BoxShape.circle)),
                     ),
                   ),
               ],
@@ -211,14 +214,14 @@ class _NewCategorySheetState extends State<_NewCategorySheet> {
               decoration: BoxDecoration(color: AppColors.background, borderRadius: BorderRadius.circular(16)),
               child: Row(
                 children: [
-                  IconTile(icon: Catalog.categoryIcons[_icon]!.$2, bg: bg, fg: fg),
+                  IconTile(icon: Catalog.categoryIcons[_icon]!, bg: bg, fg: fg),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(name.isEmpty ? 'Nom de la catégorie' : name, maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(15, weight: FontWeight.w700, color: name.isEmpty ? AppColors.muted : AppColors.ink)),
-                        Text('Aperçu · ${_type == TxType.expense ? 'Dépense' : 'Revenu'}', style: ts(12, color: AppColors.muted)),
+                        Text(name.isEmpty ? l.catNameLabel : name, maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(15, weight: FontWeight.w700, color: name.isEmpty ? AppColors.muted : AppColors.ink)),
+                        Text(l.catPreview(_type == TxType.expense ? l.expense : l.income), style: ts(12, color: AppColors.muted)),
                       ],
                     ),
                   ),
@@ -230,7 +233,7 @@ class _NewCategorySheetState extends State<_NewCategorySheet> {
               Text(_error!, style: ts(12, weight: FontWeight.w600, color: AppColors.negative)),
             ],
             const SizedBox(height: 18),
-            PrimaryButton(label: widget.editing == null ? 'Créer la catégorie' : 'Enregistrer', icon: AppIcons.check, onTap: _save),
+            PrimaryButton(label: widget.editing == null ? l.catCreate : l.save, icon: AppIcons.check, onTap: _save),
           ],
         ),
       ),

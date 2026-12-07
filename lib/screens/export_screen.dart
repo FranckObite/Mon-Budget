@@ -6,6 +6,7 @@ import '../app/icons.dart';
 import '../app/router.dart';
 import '../app/theme.dart';
 import '../data/app_state.dart';
+import '../l10n/l10n.dart';
 import '../widgets/common.dart';
 
 enum _Format { csv, xlsx, pdf }
@@ -26,27 +27,32 @@ class _ExportScreenState extends State<ExportScreen> {
   _Format _format = _Format.csv;
   String? _done;
 
-  static const _meta = {
-    _Format.csv: ('CSV', 'Transactions', 'Toutes les opérations : date, catégorie, montant, note', AppColors.tealSoft, AppColors.teal),
-    _Format.xlsx: ('XLSX', 'Budget prévu / réalisé', 'Plafonds, dépenses réelles et écarts par catégorie (Excel)', AppColors.positiveBg, AppColors.positive),
-    _Format.pdf: ('PDF', 'Statistiques mensuelles', 'Graphiques, répartition et bilan du mois', AppColors.negativeBg, AppColors.negative),
-  };
+  Map<_Format, (String, String, String, Color, Color)> get _meta {
+    final l = context.l10n;
+    return {
+      _Format.csv: ('CSV', l.exportTxTitle, l.exportTxSub, AppColors.tealSoft, AppColors.teal),
+      _Format.xlsx: ('XLSX', l.exportBudgetTitle, l.exportBudgetSub, AppColors.positiveBg, AppColors.positive),
+      _Format.pdf: ('PDF', l.exportStatsTitle, l.exportStatsSub, AppColors.negativeBg, AppColors.negative),
+    };
+  }
 
   Future<void> _export(AppState s) async {
-    final slug = '${monthNames[s.month - 1]}-${s.year}';
+    final l = context.l10n;
+    final slug = '${monthNames[s.month - 1].toLowerCase()}-${s.year}';
     final (content, file) = switch (_format) {
       _Format.csv => (s.transactionsCsv(), 'transactions-$slug.csv'),
       _Format.xlsx => (s.budgetCsv(), 'budget-$slug.xlsx'),
-      _Format.pdf => (s.statsCsv(), 'statistiques-$slug.pdf'),
+      _Format.pdf => (s.statsCsv(), '${l.exportStatsFile}-$slug.pdf'),
     };
     await Clipboard.setData(ClipboardData(text: content));
     if (!mounted) return;
-    setState(() => _done = '$file · ${content.trim().split('\n').length - 1} lignes copiées');
+    setState(() => _done = l.linesCopied(file, content.trim().split('\n').length - 1));
   }
 
   @override
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
+    final l = context.l10n;
     final archives = s.archives;
     return Scaffold(
       body: SafeArea(
@@ -54,7 +60,7 @@ class _ExportScreenState extends State<ExportScreen> {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
           children: [
-            const BackHeader(title: 'Export & archives'),
+            BackHeader(title: l.exportTitle),
             const SizedBox(height: 14),
             AppCard(
               radius: 16,
@@ -64,7 +70,7 @@ class _ExportScreenState extends State<ExportScreen> {
                   const AppIcon(AppIcons.calendar, size: 18),
                   const SizedBox(width: 10),
                   Text(
-                    'Période',
+                    l.period,
                     style: ts(14, weight: FontWeight.w500, color: AppColors.muted),
                   ),
                   const Spacer(),
@@ -73,7 +79,7 @@ class _ExportScreenState extends State<ExportScreen> {
               ),
             ),
             const SizedBox(height: 18),
-            Text('Que voulez-vous exporter ?', style: ts(16, weight: FontWeight.w700)),
+            Text(l.whatToExport, style: ts(16, weight: FontWeight.w700)),
             const SizedBox(height: 10),
             for (final f in _Format.values) ...[
               _FormatCard(
@@ -87,7 +93,7 @@ class _ExportScreenState extends State<ExportScreen> {
               const SizedBox(height: 10),
             ],
             const SizedBox(height: 4),
-            PrimaryButton(label: 'Exporter en ${_meta[_format]!.$1}', icon: AppIcons.download, onTap: () => _export(s)),
+            PrimaryButton(label: l.exportAs(_meta[_format]!.$1), icon: AppIcons.download, onTap: () => _export(s)),
             if (_done != null) ...[
               const SizedBox(height: 12),
               Semantics(
@@ -101,7 +107,7 @@ class _ExportScreenState extends State<ExportScreen> {
                       const SizedBox(width: 10),
                       Expanded(
                         child: Text(
-                          'Fichier prêt : $_done',
+                          l.fileReady(_done!),
                           style: ts(13, weight: FontWeight.w600, color: const Color(0xFF0B5E49)),
                         ),
                       ),
@@ -115,10 +121,10 @@ class _ExportScreenState extends State<ExportScreen> {
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
                 Expanded(
-                  child: Text('Mois archivés', style: ts(16, weight: FontWeight.w700)),
+                  child: Text(l.archivedMonths, style: ts(16, weight: FontWeight.w700)),
                 ),
                 Text(
-                  'Consultation seule',
+                  l.readOnly,
                   style: ts(12, weight: FontWeight.w600, color: AppColors.muted),
                 ),
               ],
@@ -146,14 +152,14 @@ class _ExportScreenState extends State<ExportScreen> {
                                   Text(monthLabel(archives[i].year, archives[i].month), style: ts(14, weight: FontWeight.w700)),
                                   const SizedBox(height: 2),
                                   Text(
-                                    archives[i].overCategories.isEmpty ? 'Tous les budgets respectés' : '${archives[i].respectedCount} budgets sur ${archives[i].cappedCount} respectés',
+                                    archives[i].overCategories.isEmpty ? l.allBudgetsKept : l.budgetsKept(archives[i].respectedCount, archives[i].cappedCount),
                                     style: ts(12, weight: FontWeight.w600, color: archives[i].respectedCount >= archives[i].cappedCount - 2 ? AppColors.okText : AppColors.warn70Text),
                                   ),
                                 ],
                               ),
                             ),
                             Text(
-                              s.mask(fcfaSigned(archives[i].balance)),
+                              s.maskMoney(archives[i].balance, signed: true),
                               style: ts(14, weight: FontWeight.w700, color: AppColors.positive, tabular: true),
                             ),
                             const SizedBox(width: 8),
@@ -167,7 +173,7 @@ class _ExportScreenState extends State<ExportScreen> {
             ),
             const SizedBox(height: 12),
             Text(
-              'Chaque mois est archivé automatiquement à sa clôture et reste consultable à tout moment.',
+              l.archiveNote,
               textAlign: TextAlign.center,
               style: ts(12, color: AppColors.muted, height: 1.45),
             ),

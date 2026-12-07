@@ -7,9 +7,11 @@ import '../app/router.dart';
 import '../app/theme.dart';
 import '../data/app_state.dart';
 import '../data/auth_service.dart';
+import '../l10n/l10n.dart';
 import '../widgets/common.dart';
+import '../widgets/settings_sheets.dart';
 
-/// 12 · Profil & paramètres — devise, rappels, synchronisation, hors ligne, sécurité.
+/// 12 · Profil & paramètres — devise, langue, rappels, synchronisation, hors ligne, sécurité.
 class ProfilScreen extends StatelessWidget {
   const ProfilScreen({super.key});
 
@@ -19,8 +21,9 @@ class ProfilScreen extends StatelessWidget {
     final pending = s.pendingCount;
     final synced = s.lastSync;
     final minutes = synced == null ? null : s.now.difference(synced).inMinutes;
+    final l = context.l10n;
 
-    void soon(String what) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$what : bientôt disponible')));
+    void soon(String what) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l.comingSoon(what))));
 
     return Scaffold(
       body: SafeArea(
@@ -28,7 +31,7 @@ class ProfilScreen extends StatelessWidget {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
           children: [
-            const BackHeader(title: 'Profil & paramètres'),
+            BackHeader(title: l.profileTitle),
             const SizedBox(height: 14),
             AppCard(
               radius: 22,
@@ -66,7 +69,7 @@ class ProfilScreen extends StatelessWidget {
                     ),
                   ),
                   OutlinedButton(
-                    onPressed: () => soon('Modification du profil'),
+                    onPressed: () => soon(l.editProfile),
                     style: OutlinedButton.styleFrom(
                       minimumSize: const Size(0, 36),
                       padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -74,7 +77,7 @@ class ProfilScreen extends StatelessWidget {
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                     ),
                     child: Text(
-                      'Modifier',
+                      l.edit,
                       style: ts(13, weight: FontWeight.w700, color: AppColors.navy),
                     ),
                   ),
@@ -94,19 +97,19 @@ class ProfilScreen extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          pending == 0 && synced != null ? 'Données synchronisées' : 'Synchro en attente',
+                          pending == 0 && synced != null ? l.dataSynced : l.syncPending,
                           style: ts(14, weight: FontWeight.w700, color: AppColors.tealInk),
                         ),
                         const SizedBox(height: 2),
                         Text(
                           pending == 0
                               ? switch (minutes) {
-                                  null => 'Connexion au cloud en cours…',
-                                  < 1 => 'À jour · à l’instant',
-                                  < 60 => 'À jour · il y a $minutes min',
-                                  _ => 'À jour · le ${synced!.day}/${synced.month} à ${hhmm(synced)}',
+                                  null => l.syncConnecting,
+                                  < 1 => l.upToDateNow,
+                                  < 60 => l.upToDateMinutes(minutes),
+                                  _ => l.upToDateAt(AppFormat.fr ? '${synced!.day}/${synced.month}' : '${synced!.month}/${synced.day}', hhmm(synced)),
                                 }
-                              : '$pending opération${pending > 1 ? 's' : ''} saisie${pending > 1 ? 's' : ''} hors ligne',
+                              : l.pendingOffline(pending),
                           style: ts(12, color: AppColors.tealInk),
                         ),
                       ],
@@ -121,7 +124,7 @@ class ProfilScreen extends StatelessWidget {
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                     ),
                     child: Text(
-                      'Synchroniser',
+                      l.syncNow,
                       style: ts(13, weight: FontWeight.w700, color: Colors.white),
                     ),
                   ),
@@ -129,55 +132,57 @@ class ProfilScreen extends StatelessWidget {
               ),
             ),
             _Section(
-              title: 'Préférences',
+              title: l.preferences,
               rows: [
-                _Row.link(AppIcons.money, 'Devise', 'Franc CFA (FCFA / XOF)', () => soon('Choix de la devise')),
+                _Row.link(AppIcons.money, l.currency, currencyLabel(s.currency), () => showCurrencySheet(context)),
+                _Row.link(
+                  AppIcons.globe,
+                  l.language,
+                  s.languageFromDevice ? l.languageAuto(languageName(l, s.language)) : languageName(l, s.language),
+                  () => showLanguageSheet(context),
+                ),
                 _Row.link(
                   AppIcons.tag,
-                  'Mes catégories',
-                  switch (s.activeCustomCount) {
-                    0 => 'Créer vos propres catégories',
-                    1 => '1 catégorie personnelle',
-                    final n => '$n catégories personnelles',
-                  },
+                  l.myCategories,
+                  l.customCategoriesSub(s.activeCustomCount),
                   () => Navigator.of(context).pushNamed(Routes.categories),
                 ),
-                _Row.link(AppIcons.calendar, 'Début du mois budgétaire', 'Le 1er de chaque mois', () => soon('Début du mois')),
-                _Row.toggle(AppIcons.bell, 'Rappel quotidien', 'Tous les jours à 20:00', s.dailyReminder, s.setDailyReminder),
+                _Row.link(AppIcons.calendar, l.monthStart, l.monthStartSub, () => soon(l.monthStartShort)),
+                _Row.toggle(AppIcons.bell, l.dailyReminder, l.dailyReminderAt, s.dailyReminder, s.setDailyReminder),
                 _Row.link(
                   AppIcons.warning,
-                  'Alertes de budget',
-                  s.thresholds.isEmpty ? 'Désactivées' : 'À ${(s.thresholds.toList()..sort()).join(', ')} % d’une catégorie',
+                  l.budgetAlerts,
+                  s.thresholds.isEmpty ? l.disabled : l.alertsAtThresholds((s.thresholds.toList()..sort()).join(', ')),
                   () => Navigator.of(context).pushNamed(Routes.notifications),
                 ),
-                _Row.toggle(AppIcons.doc, 'Bilan de fin de mois', 'Envoyé le 1er du mois suivant', s.monthEndReport, s.setMonthEndReport),
+                _Row.toggle(AppIcons.doc, l.monthEndReport, l.monthEndReportSub, s.monthEndReport, s.setMonthEndReport),
               ],
             ),
             _Section(
-              title: 'Données',
+              title: l.data,
               rows: [
-                _Row.toggle(AppIcons.cloudUp, 'Sauvegarde automatique', 'Copie chiffrée dans le cloud', s.autoBackup, s.setAutoBackup),
+                _Row.toggle(AppIcons.cloudUp, l.autoBackup, l.autoBackupSub, s.autoBackup, s.setAutoBackup),
                 _Row.link(
                   AppIcons.offline,
-                  'Mode hors connexion',
-                  'Saisie et consultation sans Internet',
-                  () => ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Toujours actif : vos saisies hors ligne sont envoyées dès le retour du réseau.'))),
+                  l.offlineMode,
+                  l.offlineModeSub,
+                  () => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l.offlineAlwaysOn))),
                 ),
-                _Row.link(AppIcons.download, 'Export & archives', 'CSV, Excel, PDF · mois archivés', () => Navigator.of(context).pushNamed(Routes.export)),
+                _Row.link(AppIcons.download, l.exportTitle, l.exportSub, () => Navigator.of(context).pushNamed(Routes.export)),
               ],
             ),
             _Section(
-              title: 'Sécurité',
+              title: l.security,
               rows: [
-                _Row.toggle(AppIcons.fingerprint, 'Verrouillage de l’app', 'Empreinte ou code PIN à l’ouverture', s.appLock, s.setAppLock),
-                _Row.toggle(AppIcons.eye, 'Masquer les montants à l’ouverture', 'Comme le bouton œil de l’accueil', s.hideOnStart, s.setHideOnStart),
-                _Row.link(AppIcons.key, 'Changer le mot de passe', 'Recevoir un lien par e-mail', () async {
+                _Row.toggle(AppIcons.fingerprint, l.appLock, l.appLockSub, s.appLock, s.setAppLock),
+                _Row.toggle(AppIcons.eye, l.hideOnStart, l.hideOnStartSub, s.hideOnStart, s.setHideOnStart),
+                _Row.link(AppIcons.key, l.changePassword, l.changePasswordSub, () async {
                   final email = s.account?.email;
                   final messenger = ScaffoldMessenger.of(context);
-                  if (s.auth == null || email == null) return soon('Changement de mot de passe');
+                  if (s.auth == null || email == null) return soon(l.passwordChangeShort);
                   try {
                     await s.auth!.sendPasswordReset(email);
-                    messenger.showSnackBar(SnackBar(content: Text('Lien envoyé à $email')));
+                    messenger.showSnackBar(SnackBar(content: Text(l.linkSent(email))));
                   } on AuthFailure catch (e) {
                     messenger.showSnackBar(SnackBar(content: Text(e.message)));
                   }
@@ -209,7 +214,7 @@ class ProfilScreen extends StatelessWidget {
                       const AppIcon(AppIcons.logout, size: 18, color: AppColors.negative, strokeWidth: 2),
                       const SizedBox(width: 8),
                       Text(
-                        'Se déconnecter',
+                        l.signOut,
                         style: ts(15, weight: FontWeight.w700, color: AppColors.negative),
                       ),
                     ],
@@ -319,13 +324,13 @@ class _About extends StatelessWidget {
             future: _info,
             builder: (context, snap) {
               final i = snap.data;
-              final version = i == null ? '' : ' · version ${i.version}${i.buildNumber.isEmpty ? '' : ' (${i.buildNumber})'}';
+              final version = i == null ? '' : context.l10n.versionSuffix('${i.version}${i.buildNumber.isEmpty ? '' : ' (${i.buildNumber})'}');
               return Text('Mon Budget$version', textAlign: TextAlign.center, style: ts(12, weight: FontWeight.w600, color: AppColors.slate));
             },
           ),
           const SizedBox(height: 4),
           Text(
-            '© ${AppScope.of(context).now.year} Obité Franck · Développeur mobile Flutter',
+            context.l10n.copyright('${AppScope.of(context).now.year}'),
             textAlign: TextAlign.center,
             style: ts(12, color: AppColors.muted),
           ),

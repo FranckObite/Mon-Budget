@@ -6,6 +6,7 @@ import '../app/router.dart';
 import '../app/theme.dart';
 import '../data/app_state.dart';
 import '../data/auth_service.dart';
+import '../l10n/l10n.dart';
 import '../widgets/app_logo.dart';
 import '../widgets/common.dart';
 
@@ -71,7 +72,7 @@ class _ConnexionScreenState extends State<ConnexionScreen> {
                     const SizedBox(height: 22),
                     Text('Mon Budget', textAlign: TextAlign.center, style: ts(30, weight: FontWeight.w800, letterSpacing: -0.6)),
                     const SizedBox(height: 8),
-                    Text('Votre argent, enfin clair.', textAlign: TextAlign.center, style: ts(16, color: AppColors.slate)),
+                    Text(context.l10n.tagline, textAlign: TextAlign.center, style: ts(16, color: AppColors.slate)),
                   ],
                 ),
               ),
@@ -80,16 +81,16 @@ class _ConnexionScreenState extends State<ConnexionScreen> {
                 const SizedBox(height: 10),
               ],
               PrimaryButton(
-                label: 'Continuer avec Google',
+                label: context.l10n.continueGoogle,
                 leading: _busy ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2.2, color: AppColors.navy)) : SvgPicture.string(googleLogoSvg, width: 20, height: 20),
                 outlined: true,
                 fg: AppColors.navy,
                 onTap: _busy ? null : _google,
               ),
               const SizedBox(height: 12),
-              PrimaryButton(label: 'Continuer avec l’e-mail', onTap: _busy ? null : () => _email(signUp: true)),
+              PrimaryButton(label: context.l10n.continueEmail, onTap: _busy ? null : () => _email(signUp: true)),
               const SizedBox(height: 8),
-              _SwitchLine(text: 'Déjà un compte ?', link: 'Se connecter', onTap: _busy ? null : () => _email(signUp: false)),
+              _SwitchLine(text: context.l10n.haveAccount, link: context.l10n.signIn, onTap: _busy ? null : () => _email(signUp: false)),
             ],
           ),
         ),
@@ -131,11 +132,11 @@ class _EmailAuthScreenState extends State<EmailAuthScreen> {
   Future<void> _submit() async {
     final email = _email.text.trim();
     if ((_signUp && _name.text.trim().isEmpty) || email.isEmpty || _pw.text.isEmpty) {
-      setState(() => _error = _signUp ? 'Renseignez votre nom, votre e-mail et un mot de passe.' : 'Renseignez votre e-mail et votre mot de passe.');
+      setState(() => _error = _signUp ? context.l10n.fillSignUp : context.l10n.fillSignIn);
       return;
     }
     if (_signUp && _pw.text.length < 6) {
-      setState(() => _error = 'Mot de passe trop court : au moins 6 caractères.');
+      setState(() => _error = context.l10n.passwordTooShort);
       return;
     }
     final auth = _auth;
@@ -162,15 +163,16 @@ class _EmailAuthScreenState extends State<EmailAuthScreen> {
   Future<void> _forgot() async {
     final email = _email.text.trim();
     final messenger = ScaffoldMessenger.of(context);
+    final l = context.l10n;
     if (email.isEmpty) {
-      setState(() => _error = 'Saisissez d’abord votre e-mail, puis touchez « Oublié ? ».');
+      setState(() => _error = l.emailFirst);
       return;
     }
     final auth = _auth;
     if (auth == null) return;
     try {
       await auth.sendPasswordReset(email);
-      messenger.showSnackBar(SnackBar(content: Text('Lien de réinitialisation envoyé à $email')));
+      messenger.showSnackBar(SnackBar(content: Text(l.resetSent(email))));
     } on AuthFailure catch (e) {
       setState(() => _error = e.message);
     }
@@ -194,7 +196,7 @@ class _EmailAuthScreenState extends State<EmailAuthScreen> {
             children: [
               Align(
                 alignment: Alignment.centerLeft,
-                child: SquareIconButton(icon: AppIcons.chevronLeft, label: 'Retour', strokeWidth: 2, onTap: () => Navigator.of(context).maybePop()),
+                child: SquareIconButton(icon: AppIcons.chevronLeft, label: context.l10n.back, strokeWidth: 2, onTap: () => Navigator.of(context).maybePop()),
               ),
               Expanded(
                 child: SingleChildScrollView(
@@ -208,10 +210,10 @@ class _EmailAuthScreenState extends State<EmailAuthScreen> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text(_signUp ? 'Créez votre compte' : 'Bon retour !', style: ts(28, weight: FontWeight.w800, letterSpacing: -0.5, height: 1.2)),
+                              Text(_signUp ? context.l10n.createYourAccount : context.l10n.welcomeBack, style: ts(28, weight: FontWeight.w800, letterSpacing: -0.5, height: 1.2)),
                               const SizedBox(height: 8),
                               Text(
-                                _signUp ? 'C’est gratuit et prend moins d’une minute.' : 'Connectez-vous pour retrouver votre budget.',
+                                _signUp ? context.l10n.signUpSub : context.l10n.signInSub,
                                 style: ts(15, color: AppColors.slate, height: 1.45),
                               ),
                             ],
@@ -219,18 +221,18 @@ class _EmailAuthScreenState extends State<EmailAuthScreen> {
                         ),
                         const SizedBox(height: 28),
                         if (_signUp) ...[
-                          const FieldLabel('Votre nom'),
+                          FieldLabel(context.l10n.yourName),
                           TextField(
                             controller: _name,
                             style: ts(16),
                             textCapitalization: TextCapitalization.words,
                             autofillHints: const [AutofillHints.name],
                             textInputAction: TextInputAction.next,
-                            decoration: _decoration('ex. Awa Koné'),
+                            decoration: _decoration(context.l10n.nameHint),
                           ),
                           const SizedBox(height: 16),
                         ],
-                        const FieldLabel('E-mail'),
+                        FieldLabel(context.l10n.email),
                         TextField(
                           controller: _email,
                           style: ts(16),
@@ -238,13 +240,13 @@ class _EmailAuthScreenState extends State<EmailAuthScreen> {
                           autocorrect: false,
                           autofillHints: const [AutofillHints.email],
                           textInputAction: TextInputAction.next,
-                          decoration: _decoration('ex. awa@exemple.ci'),
+                          decoration: _decoration(context.l10n.emailHint),
                         ),
                         const SizedBox(height: 16),
                         Row(
                           crossAxisAlignment: CrossAxisAlignment.end,
                           children: [
-                            const Expanded(child: FieldLabel('Mot de passe')),
+                            Expanded(child: FieldLabel(context.l10n.password)),
                             if (!_signUp)
                               Padding(
                                 padding: const EdgeInsets.only(bottom: 2),
@@ -252,7 +254,7 @@ class _EmailAuthScreenState extends State<EmailAuthScreen> {
                                   onTap: _busy ? null : _forgot,
                                   child: Padding(
                                     padding: const EdgeInsets.symmetric(vertical: 4),
-                                    child: Text('Oublié ?', style: ts(13, weight: FontWeight.w600, color: AppColors.teal)),
+                                    child: Text(context.l10n.forgot, style: ts(13, weight: FontWeight.w600, color: AppColors.teal)),
                                   ),
                                 ),
                               ),
@@ -265,9 +267,9 @@ class _EmailAuthScreenState extends State<EmailAuthScreen> {
                           autofillHints: [_signUp ? AutofillHints.newPassword : AutofillHints.password],
                           onSubmitted: (_) => _submit(),
                           decoration: _decoration(
-                            _signUp ? 'Au moins 6 caractères' : 'Votre mot de passe',
+                            _signUp ? context.l10n.passwordHintNew : context.l10n.passwordHint,
                             suffix: IconButton(
-                              tooltip: _showPw ? 'Masquer le mot de passe' : 'Afficher le mot de passe',
+                              tooltip: _showPw ? context.l10n.hidePassword : context.l10n.showPassword,
                               onPressed: () => setState(() => _showPw = !_showPw),
                               icon: const AppIcon(AppIcons.eye, size: 20, color: AppColors.muted),
                             ),
@@ -283,14 +285,14 @@ class _EmailAuthScreenState extends State<EmailAuthScreen> {
                 ),
               ),
               PrimaryButton(
-                label: _signUp ? 'Créer mon compte' : 'Se connecter',
+                label: _signUp ? context.l10n.createMyAccount : context.l10n.signIn,
                 leading: _busy ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2.2, color: Colors.white)) : null,
                 onTap: _busy ? null : _submit,
               ),
               const SizedBox(height: 8),
               _SwitchLine(
-                text: _signUp ? 'Déjà un compte ?' : 'Pas encore de compte ?',
-                link: _signUp ? 'Se connecter' : 'Créer un compte',
+                text: _signUp ? context.l10n.haveAccount : context.l10n.noAccountYet,
+                link: _signUp ? context.l10n.signIn : context.l10n.createAnAccount,
                 onTap: _busy
                     ? null
                     : () => setState(() {

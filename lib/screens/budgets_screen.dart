@@ -7,6 +7,7 @@ import '../app/icons.dart';
 import '../app/router.dart';
 import '../app/theme.dart';
 import '../data/app_state.dart';
+import '../l10n/l10n.dart';
 import '../widgets/common.dart';
 
 enum _Filter { all, watch, ok }
@@ -28,6 +29,7 @@ class _BudgetsScreenState extends State<BudgetsScreen> {
   @override
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
+    final l = context.l10n;
     final viewed = DateTime(s.year, s.month - _offset);
     final archived = _offset == 0 ? null : s.archive(viewed.year, viewed.month);
     final canPrev = s.archive(DateTime(s.year, s.month - _offset - 1).year, DateTime(s.year, s.month - _offset - 1).month) != null;
@@ -53,10 +55,10 @@ class _BudgetsScreenState extends State<BudgetsScreen> {
     return PageScroll(
       children: [
         PageTitle(
-          'Budgets',
+          l.navBudgets,
           action: SquareIconButton(
             icon: AppIcons.plus,
-            label: 'Définir le budget du mois',
+            label: l.setMonthBudget,
             bg: AppColors.navy,
             fg: Colors.white,
             iconSize: 22,
@@ -69,20 +71,20 @@ class _BudgetsScreenState extends State<BudgetsScreen> {
           padding: const EdgeInsets.all(4),
           child: Row(
             children: [
-              _NavArrow(icon: AppIcons.chevronLeft, label: 'Mois précédent', onTap: canPrev ? () => setState(() => _offset++) : null),
+              _NavArrow(icon: AppIcons.chevronLeft, label: l.prevMonth, onTap: canPrev ? () => setState(() => _offset++) : null),
               Expanded(
                 child: Column(
                   children: [
                     Text(monthLabel(viewed.year, viewed.month), style: ts(15, weight: FontWeight.w700)),
                     const SizedBox(height: 1),
                     Text(
-                      archived == null ? 'Mois en cours' : 'Mois archivé · consultation',
+                      archived == null ? l.currentMonth : l.archivedMonth,
                       style: ts(11, weight: FontWeight.w600, color: AppColors.muted),
                     ),
                   ],
                 ),
               ),
-              _NavArrow(icon: AppIcons.chevronRight, label: 'Mois suivant', onTap: _offset > 0 ? () => setState(() => _offset--) : null),
+              _NavArrow(icon: AppIcons.chevronRight, label: l.nextMonth, onTap: _offset > 0 ? () => setState(() => _offset--) : null),
             ],
           ),
         ),
@@ -90,8 +92,8 @@ class _BudgetsScreenState extends State<BudgetsScreen> {
           LinkCard(
             bg: AppColors.tealSoft,
             icon: const IconTile(icon: AppIcons.pencil, bg: Colors.white, fg: AppColors.teal, size: 40, radius: 12),
-            title: 'Définissez votre budget du mois',
-            subtitle: 'Fixez vos plafonds pour être alerté à 70, 90 et 100 %',
+            title: l.setBudgetCardTitle,
+            subtitle: l.setBudgetCardSub,
             titleColor: AppColors.tealInk,
             subtitleColor: AppColors.tealInk,
             chevronColor: AppColors.teal,
@@ -109,14 +111,14 @@ class _BudgetsScreenState extends State<BudgetsScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      archived == null ? 'Réalisé ce mois' : 'Réalisé',
+                      archived == null ? l.spentThisMonth : l.spent,
                       style: ts(13, weight: FontWeight.w500, color: AppColors.muted),
                     ),
                     const SizedBox(height: 4),
                     FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Amount(s.mask(fmt(spent)), size: 24, unitSize: 13, letterSpacing: -0.5)),
                     const SizedBox(height: 4),
                     Text(
-                      'sur ${s.mask(fmt(budget))} FCFA prévus',
+                      l.ofPlanned(s.maskMoney(budget)),
                       style: ts(13, weight: FontWeight.w600, color: AppColors.muted, tabular: true),
                     ),
                     if (archived == null) ...[
@@ -130,7 +132,7 @@ class _BudgetsScreenState extends State<BudgetsScreen> {
                           ),
                           const SizedBox(width: 6),
                           Expanded(
-                            child: Text('Repère du jour : ${pct(s.monthElapsed)} du mois écoulé', style: ts(12, color: AppColors.slate)),
+                            child: Text(l.dayMarker(pct(s.monthElapsed)), style: ts(12, color: AppColors.slate)),
                           ),
                         ],
                       ),
@@ -145,11 +147,11 @@ class _BudgetsScreenState extends State<BudgetsScreen> {
           scrollDirection: Axis.horizontal,
           child: Row(
             children: [
-              PillChip(label: 'Tous (${rows.length})', selected: _filter == _Filter.all, onTap: () => setState(() => _filter = _Filter.all)),
+              PillChip(label: l.filterAll(rows.length), selected: _filter == _Filter.all, onTap: () => setState(() => _filter = _Filter.all)),
               const SizedBox(width: 8),
-              PillChip(label: 'À surveiller ($watchCount)', selected: _filter == _Filter.watch, onTap: () => setState(() => _filter = _Filter.watch)),
+              PillChip(label: l.filterWatch(watchCount), selected: _filter == _Filter.watch, onTap: () => setState(() => _filter = _Filter.watch)),
               const SizedBox(width: 8),
-              PillChip(label: 'Dans les clous', selected: _filter == _Filter.ok, onTap: () => setState(() => _filter = _Filter.ok)),
+              PillChip(label: l.filterOk, selected: _filter == _Filter.ok, onTap: () => setState(() => _filter = _Filter.ok)),
             ],
           ),
         ),
@@ -159,12 +161,12 @@ class _BudgetsScreenState extends State<BudgetsScreen> {
             children: [
               Expanded(
                 child: Text(
-                  'Catégorie · réalisé / prévu',
+                  l.categoryHeader,
                   style: ts(12, weight: FontWeight.w600, color: AppColors.muted),
                 ),
               ),
               Text(
-                'en FCFA',
+                l.inCurrency(AppFormat.currency.symbol),
                 style: ts(12, weight: FontWeight.w600, color: AppColors.muted),
               ),
             ],
@@ -175,7 +177,7 @@ class _BudgetsScreenState extends State<BudgetsScreen> {
             if (visible.isEmpty)
               Padding(
                 padding: const EdgeInsets.all(24),
-                child: Text('Aucune catégorie dans ce filtre.', style: ts(14, color: AppColors.muted)),
+                child: Text(l.noCategoryInFilter, style: ts(14, color: AppColors.muted)),
               ),
             for (final r in visible) ...[_BudgetRow(row: r, marker: archived == null ? s.monthElapsed : null, mask: s.mask), const SizedBox(height: 10)],
           ],
@@ -184,8 +186,8 @@ class _BudgetsScreenState extends State<BudgetsScreen> {
           LinkCard(
             bg: AppColors.tealSoft,
             icon: const IconTile(icon: AppIcons.doc, bg: Colors.white, fg: AppColors.teal, size: 40, radius: 12),
-            title: 'Bilan ${s.ofMonth(last.month)} disponible',
-            subtitle: '${last.respectedCount} catégories sur ${last.cappedCount} dans le budget',
+            title: capitalize(l.reportAvailable(ofMonth(last.month))),
+            subtitle: l.categoriesWithinBudget(last.respectedCount, last.cappedCount),
             titleColor: AppColors.tealInk,
             subtitleColor: AppColors.tealInk,
             chevronColor: AppColors.teal,
@@ -225,7 +227,7 @@ class _Ring extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Semantics(
-    label: '${pct(ratio)} du budget mensuel consommé',
+    label: context.l10n.ringLabel(pct(ratio)),
     child: SizedBox(
       width: 92,
       height: 92,
@@ -265,12 +267,12 @@ class _BudgetRow extends StatelessWidget {
   final double? marker;
   final String Function(String) mask;
 
-  String get _status => switch (row.level) {
-    BudgetLevel.fixedPaid => 'Charge fixe · payée',
-    BudgetLevel.over => 'Dépassé de ${fmt(-row.left)} · alerte 100 %',
-    BudgetLevel.warn90 => 'Reste ${fmt(row.left)} · alerte 90 %',
-    BudgetLevel.warn70 => 'Reste ${fmt(row.left)} · alerte 70 %',
-    BudgetLevel.ok => 'Reste ${fmt(row.left)} · ${pct(row.ratio)}',
+  String _status(AppLocalizations l) => switch (row.level) {
+    BudgetLevel.fixedPaid => l.statusFixedPaid,
+    BudgetLevel.over => l.statusOver(fmt(-row.left)),
+    BudgetLevel.warn90 => l.statusWarn90(fmt(row.left)),
+    BudgetLevel.warn70 => l.statusWarn70(fmt(row.left)),
+    BudgetLevel.ok => l.statusOk(fmt(row.left), pct(row.ratio)),
   };
 
   @override
@@ -290,7 +292,7 @@ class _BudgetRow extends StatelessWidget {
                     Text(row.category.name, style: ts(15, weight: FontWeight.w700)),
                     const SizedBox(height: 2),
                     Text(
-                      mask(_status),
+                      mask(_status(context.l10n)),
                       style: ts(12, weight: FontWeight.w600, color: levelTextColor(row.level), tabular: true),
                     ),
                   ],
@@ -302,7 +304,7 @@ class _BudgetRow extends StatelessWidget {
                 children: [
                   Text(mask(fmt(row.spent)), style: ts(14, weight: FontWeight.w700, tabular: true)),
                   Text(
-                    'sur ${mask(fmt(row.cap))}',
+                    context.l10n.ofAmount(mask(fmt(row.cap))),
                     style: ts(12, weight: FontWeight.w500, color: AppColors.muted, tabular: true),
                   ),
                 ],

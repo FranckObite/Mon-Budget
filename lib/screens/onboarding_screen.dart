@@ -6,6 +6,7 @@ import '../app/onboarding_art.dart';
 import '../app/router.dart';
 import '../app/theme.dart';
 import '../data/onboarding_prefs.dart';
+import '../l10n/l10n.dart';
 import '../widgets/app_logo.dart';
 import '../widgets/common.dart';
 
@@ -18,32 +19,14 @@ class _Step {
   final bool offlineNote;
 }
 
-const _steps = [
-  _Step(
-    title: 'Votre argent, enfin clair',
-    body: 'D’un coup d’œil, voyez combien vous avez gagné, dépensé, et surtout combien il vous reste pour finir le mois.',
-    art: OnboardingArt.overview,
-    artLabel: 'Un portefeuille avec des billets et des pièces, et la jauge de ce qu’il vous reste',
-  ),
-  _Step(
-    title: 'Une dépense, 3 touches',
-    body: 'Notez chaque dépense au moment où vous la faites : taxi, marché, recharge… En quelques secondes.',
-    art: OnboardingArt.quickAdd,
-    artLabel: 'Un téléphone avec le bouton plus, le montant et les catégories taxi, marché et recharge',
-    offlineNote: true,
-  ),
-  _Step(
-    title: 'Fixez vos limites, on veille',
-    body: 'Donnez un montant à chaque catégorie. L’app vous prévient à 70 %, 90 % et 100 %, avant qu’il ne soit trop tard.',
-    art: OnboardingArt.limits,
-    artLabel: 'Une jauge avec les seuils 70, 90 et 100 pour cent, et une cloche d’alerte',
-  ),
-  _Step(
-    title: 'Mettez de côté pour vos projets',
-    body: 'Créez un objectif, l’app calcule combien épargner chaque mois. Votre compte démarre vide : tout ce que vous verrez sera à vous.',
-    art: OnboardingArt.savings,
-    artLabel: 'Une pièce tombe dans un bocal d’épargne, entouré de projets : maison, études, sécurité, voiture',
-  ),
+/// Number of onboarding pages.
+const _stepCount = 4;
+
+List<_Step> _stepsOf(AppLocalizations l) => [
+  _Step(title: l.ob1Title, body: l.ob1Body, art: OnboardingArt.overview, artLabel: l.ob1Art),
+  _Step(title: l.ob2Title, body: l.ob2Body, art: OnboardingArt.quickAdd(), artLabel: l.ob2Art, offlineNote: true),
+  _Step(title: l.ob3Title, body: l.ob3Body, art: OnboardingArt.limits, artLabel: l.ob3Art),
+  _Step(title: l.ob4Title, body: l.ob4Body, art: OnboardingArt.savings, artLabel: l.ob4Art),
 ];
 
 /// Onboarding shown before the sign-in screen, on first launch only.
@@ -64,7 +47,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     super.dispose();
   }
 
-  bool get _last => _index == _steps.length - 1;
+  bool get _last => _index == _stepCount - 1;
 
   void _go(int i) => _pages.animateToPage(i, duration: const Duration(milliseconds: 320), curve: Curves.easeOutCubic);
 
@@ -79,6 +62,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l = context.l10n;
+    final steps = _stepsOf(l);
     return Scaffold(
       body: SafeArea(
         child: Padding(
@@ -95,12 +80,12 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                       const SizedBox(width: 10),
                       Text('Mon Budget', style: ts(16, weight: FontWeight.w800, color: AppColors.navy)),
                     ] else
-                      SquareIconButton(icon: AppIcons.chevronLeft, label: 'Étape précédente', strokeWidth: 2, onTap: () => _go(_index - 1)),
+                      SquareIconButton(icon: AppIcons.chevronLeft, label: l.previousStep, strokeWidth: 2, onTap: () => _go(_index - 1)),
                     const Spacer(),
                     if (!_last)
                       TextButton(
                         onPressed: _finish,
-                        child: Text('Passer', style: ts(14, weight: FontWeight.w600, color: AppColors.muted)),
+                        child: Text(l.skip, style: ts(14, weight: FontWeight.w600, color: AppColors.muted)),
                       ),
                   ],
                 ),
@@ -108,21 +93,21 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               Expanded(
                 child: PageView.builder(
                   controller: _pages,
-                  itemCount: _steps.length,
+                  itemCount: steps.length,
                   onPageChanged: (i) => setState(() => _index = i),
-                  itemBuilder: (context, i) => _StepPage(step: _steps[i], number: i + 1),
+                  itemBuilder: (context, i) => _StepPage(step: steps[i], number: i + 1),
                 ),
               ),
               const SizedBox(height: 24),
               if (_last) ...[
                 Center(child: _Dots(index: _index)),
                 const SizedBox(height: 16),
-                PrimaryButton(label: 'Créer mon compte gratuit', onTap: () => _finish(signUp: true)),
+                PrimaryButton(label: l.createFreeAccount, onTap: () => _finish(signUp: true)),
                 const SizedBox(height: 6),
                 TextButton(
                   onPressed: _finish,
                   style: TextButton.styleFrom(minimumSize: const Size.fromHeight(48)),
-                  child: Text('J’ai déjà un compte', style: ts(15, weight: FontWeight.w700, color: AppColors.teal)),
+                  child: Text(l.iHaveAccount, style: ts(15, weight: FontWeight.w700, color: AppColors.teal)),
                 ),
               ] else
                 Row(
@@ -142,7 +127,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                Text('Suivant', style: ts(16, weight: FontWeight.w700, color: Colors.white)),
+                                Text(l.next, style: ts(16, weight: FontWeight.w700, color: Colors.white)),
                                 const SizedBox(width: 8),
                                 const AppIcon('M5 12h14M13 6l6 6-6 6', size: 18, color: Colors.white, strokeWidth: 2),
                               ],
@@ -192,7 +177,7 @@ class _StepPage extends StatelessWidget {
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
-                    'Pas de réseau ? Notez quand même : tout se synchronise dès le retour d’Internet.',
+                    context.l10n.offlineNote,
                     style: ts(12, color: AppColors.tealInk, height: 1.45),
                   ),
                 ),
@@ -206,7 +191,7 @@ class _StepPage extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('ÉTAPE $number SUR ${_steps.length}', style: ts(12, weight: FontWeight.w700, color: AppColors.teal, letterSpacing: 0.6)),
+              Text(context.l10n.stepOfUpper(number, _stepCount), style: ts(12, weight: FontWeight.w700, color: AppColors.teal, letterSpacing: 0.6)),
               const SizedBox(height: 10),
               Text(step.title, style: ts(26, weight: FontWeight.w800, letterSpacing: -0.5, height: 1.2)),
               const SizedBox(height: 10),
@@ -227,14 +212,14 @@ class _Dots extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Semantics(
-      label: 'Étape ${index + 1} sur ${_steps.length}',
+      label: context.l10n.stepOf(index + 1, _stepCount),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          for (var i = 0; i < _steps.length; i++)
+          for (var i = 0; i < _stepCount; i++)
             AnimatedContainer(
               duration: const Duration(milliseconds: 220),
-              margin: EdgeInsets.only(right: i == _steps.length - 1 ? 0 : 6),
+              margin: EdgeInsets.only(right: i == _stepCount - 1 ? 0 : 6),
               width: i == index ? 24 : 8,
               height: 8,
               decoration: BoxDecoration(

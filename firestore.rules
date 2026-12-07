@@ -11,11 +11,11 @@ service cloud.firestore {
     match /users/{uid} {
       allow read, write: if isOwner(uid);
 
-      // Operations: positive whole FCFA amount, known type, real date.
+      // Operations: positive amount (in the account's currency, decimals allowed), known type, real date.
       match /transactions/{txId} {
         allow read, delete: if isOwner(uid);
         allow create, update: if isOwner(uid)
-          && request.resource.data.amount is int
+          && request.resource.data.amount is number
           && request.resource.data.amount > 0
           && request.resource.data.type in ['expense', 'income']
           && request.resource.data.categoryId is string
@@ -27,7 +27,7 @@ service cloud.firestore {
       match /plans/{month} {
         allow read, delete: if isOwner(uid);
         allow create, update: if isOwner(uid)
-          && request.resource.data.global is int;
+          && request.resource.data.global is number;
       }
 
       // Personal categories: a short name, a known type. Never deleted (archived).
@@ -44,8 +44,8 @@ service cloud.firestore {
       match /goals/{goalId} {
         allow read, delete: if isOwner(uid);
         allow create, update: if isOwner(uid)
-          && request.resource.data.target is int
-          && request.resource.data.saved is int;
+          && request.resource.data.target is number
+          && request.resource.data.saved is number;
       }
     }
   }

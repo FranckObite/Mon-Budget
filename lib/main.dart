@@ -3,14 +3,17 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'app/router.dart';
 import 'app/theme.dart';
 import 'data/app_state.dart';
 import 'data/auth_service.dart';
+import 'data/language_prefs.dart';
 import 'data/onboarding_prefs.dart';
 import 'data/firestore_store.dart';
 import 'firebase_options.dart';
+import 'l10n/l10n.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -19,7 +22,7 @@ Future<void> main() async {
   FirebaseFirestore.instance.settings = const Settings(persistenceEnabled: true, cacheSizeBytes: Settings.CACHE_SIZE_UNLIMITED);
 
   final auth = AuthService();
-  final state = AppState.live(auth: auth);
+  final state = AppState.live(auth: auth, language: await LanguagePrefs.load());
   final navigator = GlobalKey<NavigatorState>();
 
   void bind(User? user) {
@@ -62,14 +65,21 @@ class MonBudgetApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return AppScope(
       state: state,
-      child: MaterialApp(
-        title: 'Mon Budget',
-        navigatorKey: navigatorKey,
-        debugShowCheckedModeBanner: false,
-        theme: buildAppTheme(),
-        locale: const Locale('fr'),
-        initialRoute: initialRoute,
-        onGenerateRoute: Routes.onGenerate,
+      // Rebuilt when the language changes (the rest of the state reaches the
+      // screens through AppScope).
+      child: ListenableBuilder(
+        listenable: state,
+        builder: (context, _) => MaterialApp(
+          title: 'Mon Budget',
+          navigatorKey: navigatorKey,
+          debugShowCheckedModeBanner: false,
+          theme: buildAppTheme(),
+          locale: state.locale,
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: const [AppLocalizations.delegate, GlobalMaterialLocalizations.delegate, GlobalWidgetsLocalizations.delegate, GlobalCupertinoLocalizations.delegate],
+          initialRoute: initialRoute,
+          onGenerateRoute: Routes.onGenerate,
+        ),
       ),
     );
   }

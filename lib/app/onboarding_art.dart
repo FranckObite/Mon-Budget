@@ -1,8 +1,16 @@
 // Illustrations of the 4 onboarding pages (same drawings as the mockups,
 // flutter_svg-friendly: arcs as paths, no dash arrays or pathLength).
 // ignore_for_file: lines_longer_than_80_chars
+library;
+
+import 'format.dart';
 
 abstract final class OnboardingArt {
+  /// Phone of page 2, showing an everyday amount in the user's currency.
+  static String quickAdd() => _quickAdd.replaceFirst('>3 000<', '>${_xml(fmt(Money.pivot(3)))}<').replaceFirst('>FCFA<', '>${_xml(AppFormat.currency.symbol)}<');
+
+  static String _xml(String s) => s.replaceAll('&', '&amp;').replaceAll('<', '&lt;');
+
   static const overview = r'''<svg xmlns="http://www.w3.org/2000/svg" width="350" height="360" viewBox="0 0 350 360">
 <circle cx="175" cy="190" r="150" fill="#E3F1EE"></circle>
 <path d="M120 44v16M112 52h16M318 132v12M312 138h12" stroke="#7FD1C7" stroke-width="3" stroke-linecap="round"></path>
@@ -30,7 +38,7 @@ abstract final class OnboardingArt {
 <rect x="298" y="174" width="22" height="8" rx="4" fill="#FCE5DE"></rect>
 </svg>''';
 
-  static const quickAdd = r'''<svg xmlns="http://www.w3.org/2000/svg" width="350" height="300" viewBox="0 0 350 300">
+  static const _quickAdd = r'''<svg xmlns="http://www.w3.org/2000/svg" width="350" height="300" viewBox="0 0 350 300">
 <circle cx="175" cy="160" r="135" fill="#E3F1EE"></circle>
 <rect x="112" y="28" width="126" height="252" rx="26" fill="#1B3358"></rect>
 <rect x="120" y="40" width="110" height="228" rx="19" fill="#FFFFFF"></rect>

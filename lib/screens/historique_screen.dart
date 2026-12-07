@@ -5,6 +5,7 @@ import '../app/icons.dart';
 import '../app/router.dart';
 import '../app/theme.dart';
 import '../data/app_state.dart';
+import '../l10n/l10n.dart';
 import '../data/models.dart';
 import '../widgets/common.dart';
 import 'accueil_screen.dart';
@@ -36,7 +37,7 @@ class _HistoriqueScreenState extends State<HistoriqueScreen> {
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
           children: [
             ListTile(
-              title: Text('Toutes les catégories', style: ts(15, weight: FontWeight.w700)),
+              title: Text(context.l10n.allCategories, style: ts(15, weight: FontWeight.w700)),
               onTap: () => Navigator.pop(context, ''),
             ),
             for (final c in [...s.expenseCategories, ...s.incomeCategories])
@@ -56,6 +57,7 @@ class _HistoriqueScreenState extends State<HistoriqueScreen> {
   @override
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
+    final l = context.l10n;
     final q = _query.trim().toLowerCase();
     final txs = s.monthTransactions().where((t) {
       if (_type == _TypeFilter.expense && !t.isExpense) return false;
@@ -79,8 +81,8 @@ class _HistoriqueScreenState extends State<HistoriqueScreen> {
           padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
           children: [
             BackHeader(
-              title: 'Historique',
-              trailing: SquareIconButton(icon: AppIcons.download, label: 'Exporter les transactions en CSV', onTap: () => Navigator.of(context).pushNamed(Routes.export)),
+              title: l.history,
+              trailing: SquareIconButton(icon: AppIcons.download, label: l.exportCsv, onTap: () => Navigator.of(context).pushNamed(Routes.export)),
             ),
             const SizedBox(height: 14),
             Container(
@@ -99,7 +101,7 @@ class _HistoriqueScreenState extends State<HistoriqueScreen> {
                       decoration: InputDecoration(
                         isCollapsed: true,
                         border: InputBorder.none,
-                        hintText: 'Rechercher une opération, une note…',
+                        hintText: l.searchHint,
                         hintStyle: ts(14, color: const Color(0xFF7A8799)),
                       ),
                     ),
@@ -115,18 +117,18 @@ class _HistoriqueScreenState extends State<HistoriqueScreen> {
                     scrollDirection: Axis.horizontal,
                     child: Row(
                       children: [
-                        PillChip(label: 'Tout', height: 38, selected: _type == _TypeFilter.all, onTap: () => setState(() => _type = _TypeFilter.all)),
+                        PillChip(label: l.filterEverything, height: 38, selected: _type == _TypeFilter.all, onTap: () => setState(() => _type = _TypeFilter.all)),
                         const SizedBox(width: 8),
-                        PillChip(label: 'Dépenses', height: 38, selected: _type == _TypeFilter.expense, onTap: () => setState(() => _type = _TypeFilter.expense)),
+                        PillChip(label: l.homeExpenses, height: 38, selected: _type == _TypeFilter.expense, onTap: () => setState(() => _type = _TypeFilter.expense)),
                         const SizedBox(width: 8),
-                        PillChip(label: 'Revenus', height: 38, selected: _type == _TypeFilter.income, onTap: () => setState(() => _type = _TypeFilter.income)),
+                        PillChip(label: l.homeIncome, height: 38, selected: _type == _TypeFilter.income, onTap: () => setState(() => _type = _TypeFilter.income)),
                       ],
                     ),
                   ),
                 ),
                 const SizedBox(width: 8),
                 PillChip(
-                  label: _categoryId == null ? 'Catégorie' : s.category(_categoryId!).shortLabel,
+                  label: _categoryId == null ? l.category : s.category(_categoryId!).shortLabel,
                   height: 38,
                   selected: _categoryId != null,
                   trailing: AppIcon(AppIcons.chevronDown, size: 14, strokeWidth: 2, color: _categoryId != null ? Colors.white : AppColors.slate),
@@ -147,9 +149,9 @@ class _HistoriqueScreenState extends State<HistoriqueScreen> {
                   const SizedBox(height: 12),
                   Row(
                     children: [
-                      _SummaryCell(label: 'Revenus', value: s.mask(fmtSigned(s.income)), color: AppColors.heroBar),
-                      _SummaryCell(label: 'Dépenses', value: s.mask(fmtSigned(-s.expense)), color: const Color(0xFFFFB4A6)),
-                      _SummaryCell(label: 'Solde', value: s.mask(fmtSigned(s.balance)), color: Colors.white),
+                      _SummaryCell(label: l.homeIncome, value: s.mask(fmtSigned(s.income)), color: AppColors.heroBar),
+                      _SummaryCell(label: l.homeExpenses, value: s.mask(fmtSigned(-s.expense)), color: const Color(0xFFFFB4A6)),
+                      _SummaryCell(label: l.balance, value: s.mask(fmtSigned(s.balance)), color: Colors.white),
                     ],
                   ),
                 ],
@@ -160,7 +162,7 @@ class _HistoriqueScreenState extends State<HistoriqueScreen> {
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 40),
                 child: Text(
-                  'Aucune opération ne correspond à votre recherche.',
+                  l.noSearchResult,
                   textAlign: TextAlign.center,
                   style: ts(14, color: AppColors.muted),
                 ),
@@ -183,7 +185,7 @@ class _HistoriqueScreenState extends State<HistoriqueScreen> {
                             ),
                           ),
                           Text(
-                            s.mask(fcfaSigned(e.value.fold(0, (a, t) => a + t.signed))),
+                            s.maskMoney(e.value.fold(0, (a, t) => a + t.signed), signed: true),
                             style: ts(12, weight: FontWeight.w600, color: AppColors.muted, tabular: true),
                           ),
                         ],

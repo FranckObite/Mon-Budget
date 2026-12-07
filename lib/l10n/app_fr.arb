@@ -1,0 +1,1436 @@
+{
+  "@@locale": "fr",
+  "appTitle": "Mon Budget",
+  "catAlim": "Alimentation",
+  "catAlimShort": "Alimentation",
+  "catTransport": "Transport",
+  "catLogement": "Logement & factures",
+  "catLogementShort": "Logement",
+  "catSante": "Santé",
+  "catComm": "Communication & Internet",
+  "catCommShort": "Communic.",
+  "catCommChart": "Communication",
+  "catLoisirs": "Loisirs",
+  "catEpargne": "Épargne",
+  "catAutre": "Autres dépenses",
+  "catAutreShort": "Autres",
+  "catSalaire": "Salaires",
+  "catCommerce": "Activités commerciales",
+  "catCommerceShort": "Activités commerciales",
+  "catPresta": "Prestations & services",
+  "catPrestaShort": "Prestations",
+  "catComplem": "Revenus complémentaires",
+  "catComplemShort": "Revenus complém.",
+  "catAutrerec": "Autres recettes",
+  "iconCart": "Courses",
+  "iconCar": "Véhicule",
+  "iconFuel": "Carburant",
+  "iconHouse": "Maison",
+  "iconUsers": "Famille, tontine",
+  "iconSchool": "École",
+  "iconHeart": "Santé",
+  "iconGift": "Cadeau, fête",
+  "iconShirt": "Vêtements",
+  "iconWifi": "Internet",
+  "iconPlay": "Loisirs",
+  "iconLaptop": "Matériel",
+  "iconBriefcase": "Travail",
+  "iconStore": "Commerce",
+  "iconWrench": "Réparations",
+  "iconMoney": "Argent",
+  "iconCoins": "Épargne",
+  "iconShield": "Assurance",
+  "colorTeal": "Turquoise",
+  "colorNavy": "Bleu nuit",
+  "colorBlue": "Bleu",
+  "colorViolet": "Violet",
+  "colorRose": "Rose",
+  "colorAmber": "Ambre",
+  "colorGreen": "Vert",
+  "colorSlate": "Gris",
+  "tipLoisirs": "Limitez les sorties à 2 par semaine pour tenir Loisirs dans son budget.",
+  "tipAlim": "Faites les courses en une fois au marché en début de semaine.",
+  "tipTransport": "Regroupez vos trajets ou privilégiez les transports partagés.",
+  "tipComm": "Comparez les forfaits : un forfait mensuel revient moins cher que les recharges.",
+  "tipSante": "Prévoyez une petite réserve Santé pour les imprévus.",
+  "tipAutre": "Classez ces dépenses dans une vraie catégorie pour mieux les suivre.",
+  "errCategoryNameEmpty": "Donnez un nom à la catégorie.",
+  "errCategoryNameLong": "Nom trop long : 24 caractères au maximum.",
+  "errCategoryExists": "Cette catégorie existe déjà.",
+  "errCategoryLimit": "Vous avez atteint {max} catégories personnelles. Archivez-en une d’abord.",
+  "@errCategoryLimit": {
+    "placeholders": {
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "goalDepositLabel": "Versement · {goal}",
+  "@goalDepositLabel": {
+    "placeholders": {
+      "goal": {
+        "type": "String"
+      }
+    }
+  },
+  "today": "Aujourd’hui",
+  "yesterday": "Hier",
+  "notifOverTitle": "{name} : budget dépassé (100 %)",
+  "@notifOverTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "notifOverBody": "{spent} / {cap} · dépassement de {over}",
+  "@notifOverBody": {
+    "placeholders": {
+      "spent": {
+        "type": "String"
+      },
+      "cap": {
+        "type": "String"
+      },
+      "over": {
+        "type": "String"
+      }
+    }
+  },
+  "notif90Title": "{name} : 90 % atteint",
+  "@notif90Title": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "notif70Title": "{name} : 70 % atteint",
+  "@notif70Title": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "notifLeftBody": "Il reste {left} pour {days, plural, =1{1 jour} other{{days} jours}}",
+  "@notifLeftBody": {
+    "placeholders": {
+      "left": {
+        "type": "String"
+      },
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "notifLeftPerDayBody": "Il reste {left} pour {days, plural, =1{1 jour} other{{days} jours}}, soit {perDay}/jour",
+  "@notifLeftPerDayBody": {
+    "placeholders": {
+      "left": {
+        "type": "String"
+      },
+      "days": {
+        "type": "int"
+      },
+      "perDay": {
+        "type": "String"
+      }
+    }
+  },
+  "notifReminderTitle": "Rappel : vos opérations du jour",
+  "notifReminderBody": "Avez-vous noté vos dépenses ? Cela prend 10 secondes.",
+  "notifReportTitle": "Votre bilan {ofMonth} est prêt",
+  "@notifReportTitle": {
+    "placeholders": {
+      "ofMonth": {
+        "type": "String"
+      }
+    }
+  },
+  "notifReportBody": "Solde du mois {balance} · {respected} budgets sur {capped} respectés",
+  "@notifReportBody": {
+    "placeholders": {
+      "balance": {
+        "type": "String"
+      },
+      "respected": {
+        "type": "int"
+      },
+      "capped": {
+        "type": "int"
+      }
+    }
+  },
+  "sliceOther": "Autres",
+  "deltaVsPrevWeek": "vs sem. préc.",
+  "deltaVsDate": "vs le {date}",
+  "@deltaVsDate": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "deltaVsYear": "vs {year}",
+  "@deltaVsYear": {
+    "placeholders": {
+      "year": {
+        "type": "String"
+      }
+    }
+  },
+  "overBy": "Dépassé de {amount}",
+  "@overBy": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "leftAmount": "Reste {amount}",
+  "@leftAmount": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "statsWeekCaption": "Dépenses du {from} au {to}",
+  "@statsWeekCaption": {
+    "placeholders": {
+      "from": {
+        "type": "String"
+      },
+      "to": {
+        "type": "String"
+      }
+    }
+  },
+  "statsWeekChart": "Évolution quotidienne des dépenses",
+  "statsWeekNone": "Aucune dépense cette semaine.",
+  "statsWeekWeekend": "Le week-end concentre {share} de vos dépenses de la semaine. ",
+  "@statsWeekWeekend": {
+    "placeholders": {
+      "share": {
+        "type": "String"
+      }
+    }
+  },
+  "statsTopItem": "{name} est votre premier poste ({amount}).",
+  "@statsTopItem": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "statsMonthAllOk": "Tous vos budgets sont respectés à ce jour.",
+  "statsMonthOver": "{name} dépasse déjà son budget de {amount}.",
+  "@statsMonthOver": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "statsMonthTransportGood": " Bonne nouvelle : {name} est {share} en dessous {ofMonth} à la même date.",
+  "@statsMonthTransportGood": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "share": {
+        "type": "String"
+      },
+      "ofMonth": {
+        "type": "String"
+      }
+    }
+  },
+  "statsMonthCaption": "Dépenses {ofMonth} (en cours)",
+  "@statsMonthCaption": {
+    "placeholders": {
+      "ofMonth": {
+        "type": "String"
+      }
+    }
+  },
+  "statsMonthChart": "Évolution mensuelle des dépenses",
+  "statsOverIn": "Dépassé en {months}",
+  "@statsOverIn": {
+    "placeholders": {
+      "months": {
+        "type": "String"
+      }
+    }
+  },
+  "monthsCount": "{count} mois",
+  "@monthsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "statsYearNone": "Aucune dépense enregistrée cette année pour l’instant.",
+  "statsYearFirst": "Premier mois de suivi : le bilan annuel s’enrichira à chaque mois clôturé.",
+  "statsYearPeak": "Votre mois le plus dépensier a été {month} ({amount}). Un objectif d’épargne dédié lisserait ce pic l’an prochain.",
+  "@statsYearPeak": {
+    "placeholders": {
+      "month": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "statsYearCaption": "Dépenses {year} (à date)",
+  "@statsYearCaption": {
+    "placeholders": {
+      "year": {
+        "type": "String"
+      }
+    }
+  },
+  "statsYearChart": "Évolution par trimestre",
+  "quarterShort": "T{n}",
+  "@quarterShort": {
+    "placeholders": {
+      "n": {
+        "type": "String"
+      }
+    }
+  },
+  "csvTxHeader": "date;heure;type;categorie;libelle;montant_{code};note",
+  "@csvTxHeader": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "csvExpense": "depense",
+  "csvIncome": "revenu",
+  "csvBudgetHeader": "categorie;prevu_{code};realise_{code};ecart_{code};taux",
+  "@csvBudgetHeader": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "csvTotal": "Total",
+  "csvStatsHeader": "indicateur;valeur",
+  "csvStatsIncome": "revenus_{code}",
+  "@csvStatsIncome": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "csvStatsExpense": "depenses_{code}",
+  "@csvStatsExpense": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "csvStatsBalance": "solde_{code}",
+  "@csvStatsBalance": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "csvStatsConsumption": "taux_consommation",
+  "csvStatsShare": "part_{name}",
+  "@csvStatsShare": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "close": "Fermer",
+  "back": "Retour",
+  "pendingSync": "En attente de synchro",
+  "navHome": "Accueil",
+  "navBudgets": "Budgets",
+  "navSavings": "Épargne",
+  "navStats": "Stats",
+  "addTransaction": "Ajouter une opération",
+  "cancel": "Annuler",
+  "save": "Enregistrer",
+  "expense": "Dépense",
+  "income": "Revenu",
+  "catOpsNone": "Aucune opération n’est classée dans cette catégorie pour le moment.",
+  "catOpsFollow": "{count, plural, =1{Son opération, son budget et ses statistiques suivront automatiquement.} other{Ses {count} opérations, son budget et ses statistiques suivront automatiquement.}}",
+  "@catOpsFollow": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "catRenameTitle": "Renommer la catégorie ?",
+  "catSaveChangesTitle": "Enregistrer les modifications ?",
+  "catRenameOpen": "« ",
+  "catRenameMiddle": " » deviendra « ",
+  "catRenameClose": " ».\n\n",
+  "catNewLook": "La nouvelle icône et la nouvelle couleur seront utilisées partout.\n\n",
+  "rename": "Renommer",
+  "catEditFailed": "Modification impossible.",
+  "catNewTitle": "Nouvelle catégorie",
+  "catEditTitle": "Modifier la catégorie",
+  "catNameLabel": "Nom de la catégorie",
+  "catNameHint": "ex. Tontine, Scolarité, Famille",
+  "catIconLabel": "Icône",
+  "catColorLabel": "Couleur",
+  "catPreview": "Aperçu · {type}",
+  "@catPreview": {
+    "placeholders": {
+      "type": {
+        "type": "String"
+      }
+    }
+  },
+  "catCreate": "Créer la catégorie",
+  "homeIncome": "Revenus",
+  "homeExpenses": "Dépenses",
+  "addIncomeHint": "Ajouter un revenu",
+  "addExpenseHint": "Ajouter une dépense",
+  "homeBalance": "Solde disponible",
+  "homeBalanceSub": "Revenus − dépenses",
+  "homeWatched": "{count, plural, =1{1 budget à surveiller} other{{count} budgets à surveiller}}",
+  "@homeWatched": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "categoryOver": "{name} dépassé",
+  "@categoryOver": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "profileAndSettings": "Profil et paramètres",
+  "hello": "Bonjour,",
+  "showAmounts": "Afficher les montants",
+  "hideAmounts": "Masquer les montants",
+  "alerts": "Alertes et notifications",
+  "alertsUnread": "Alertes et notifications, {count, plural, =1{1 nouvelle} other{{count} nouvelles}}",
+  "@alertsUnread": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "budgetLeftOf": "Budget restant · {month}",
+  "@budgetLeftOf": {
+    "placeholders": {
+      "month": {
+        "type": "String"
+      }
+    }
+  },
+  "daysLeftBadge": "J-{days}",
+  "@daysLeftBadge": {
+    "placeholders": {
+      "days": {
+        "type": "String"
+      }
+    }
+  },
+  "perDayBefore": "soit environ ",
+  "perDayAfter": " par jour",
+  "consumed": " consommé · {amount}",
+  "@consumed": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "planned": "Prévu {amount}",
+  "@planned": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "budgetOf": "Budget · {month}",
+  "@budgetOf": {
+    "placeholders": {
+      "month": {
+        "type": "String"
+      }
+    }
+  },
+  "noBudget": "Aucun budget défini",
+  "noBudgetBody": "Fixez votre budget du mois pour savoir chaque jour ce qu’il vous reste à dépenser.",
+  "setMyBudget": "Définir mon budget",
+  "latestTransactions": "Dernières opérations",
+  "seeAll": "Tout voir",
+  "noTransactions": "Aucune opération",
+  "validate": "Valider",
+  "txDateHelp": "Date de l’opération",
+  "savedExpenseSnack": "Dépense de {amount} enregistrée",
+  "@savedExpenseSnack": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "savedIncomeSnack": "Revenu de {amount} enregistré",
+  "@savedIncomeSnack": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "hintIncome": "Ajouté au solde disponible du mois",
+  "hintAlreadyOver": "Budget déjà dépassé de {amount}",
+  "@hintAlreadyOver": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "hintReached": "Budget de la catégorie déjà atteint",
+  "hintWillExceed": "Dépassera le budget de {amount}",
+  "@hintWillExceed": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "hintAlert90": "Alerte 90 % · reste ensuite {amount}",
+  "@hintAlert90": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "hintAlert70": "Alerte 70 % · reste ensuite {amount}",
+  "@hintAlert70": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "hintLeftIn": "Reste ensuite {amount} en {name}",
+  "@hintLeftIn": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "newTransaction": "Nouvelle opération",
+  "pickOtherDate": "Choisir une autre date",
+  "noteHint": "Ajouter une note (facultatif)",
+  "keyErase": "Effacer",
+  "keyThreeZeros": "Trois zéros",
+  "keyDecimal": "Virgule",
+  "saveExpense": "Enregistrer la dépense",
+  "saveIncome": "Enregistrer le revenu",
+  "savedOffline": "Enregistrée même hors connexion, synchronisée ensuite",
+  "createCategory": "Créer une nouvelle catégorie",
+  "newShort": "Nouvelle",
+  "allAllocated": "Tout est réparti",
+  "leftToAllocate": "Reste {amount} à répartir",
+  "@leftToAllocate": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "overAllocated": "Dépasse de {amount}",
+  "@overAllocated": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "budgetMonthTitle": "Budget {ofMonth}",
+  "@budgetMonthTitle": {
+    "placeholders": {
+      "ofMonth": {
+        "type": "String"
+      }
+    }
+  },
+  "globalBudgetOfMonth": "Budget global du mois",
+  "decreaseGlobal": "Diminuer le budget global de {amount}",
+  "@decreaseGlobal": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "increaseGlobal": "Augmenter le budget global de {amount}",
+  "@increaseGlobal": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "typeGlobal": "Saisir le budget global",
+  "monthIncomeUnbudgeted": "Revenus du mois : {income} · non budgété : {rest}",
+  "@monthIncomeUnbudgeted": {
+    "placeholders": {
+      "income": {
+        "type": "String"
+      },
+      "rest": {
+        "type": "String"
+      }
+    }
+  },
+  "allocatedLabel": "Réparti : ",
+  "capsTitle": "Plafonds par catégorie",
+  "tapToType": "touchez un montant pour le saisir",
+  "spentAmount": "Réalisé {amount}",
+  "@spentAmount": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "decreaseCategory": "Diminuer {name}",
+  "@decreaseCategory": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "increaseCategory": "Augmenter {name}",
+  "@increaseCategory": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "typeCap": "Saisir le plafond {name}",
+  "@typeCap": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "addCategory": "Ajouter une catégorie",
+  "repeatMonthly": "Reconduire chaque mois",
+  "repeatMonthlySub": "Les mêmes plafonds seront proposés le mois prochain",
+  "saveBudget": "Enregistrer le budget",
+  "budgetSavedSnack": "Budget enregistré : {amount}",
+  "@budgetSavedSnack": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "setMonthBudget": "Définir le budget du mois",
+  "prevMonth": "Mois précédent",
+  "nextMonth": "Mois suivant",
+  "currentMonth": "Mois en cours",
+  "archivedMonth": "Mois archivé · consultation",
+  "setBudgetCardTitle": "Définissez votre budget du mois",
+  "setBudgetCardSub": "Fixez vos plafonds pour être alerté à 70, 90 et 100 %",
+  "spentThisMonth": "Réalisé ce mois",
+  "spent": "Réalisé",
+  "ofPlanned": "sur {amount} prévus",
+  "@ofPlanned": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "dayMarker": "Repère du jour : {share} du mois écoulé",
+  "@dayMarker": {
+    "placeholders": {
+      "share": {
+        "type": "String"
+      }
+    }
+  },
+  "filterAll": "Tous ({count})",
+  "@filterAll": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "filterWatch": "À surveiller ({count})",
+  "@filterWatch": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "filterOk": "Dans les clous",
+  "categoryHeader": "Catégorie · réalisé / prévu",
+  "inCurrency": "en {unit}",
+  "@inCurrency": {
+    "placeholders": {
+      "unit": {
+        "type": "String"
+      }
+    }
+  },
+  "noCategoryInFilter": "Aucune catégorie dans ce filtre.",
+  "reportAvailable": "Bilan {ofMonth} disponible",
+  "@reportAvailable": {
+    "placeholders": {
+      "ofMonth": {
+        "type": "String"
+      }
+    }
+  },
+  "categoriesWithinBudget": "{respected} catégories sur {capped} dans le budget",
+  "@categoriesWithinBudget": {
+    "placeholders": {
+      "respected": {
+        "type": "int"
+      },
+      "capped": {
+        "type": "int"
+      }
+    }
+  },
+  "ringLabel": "{share} du budget mensuel consommé",
+  "@ringLabel": {
+    "placeholders": {
+      "share": {
+        "type": "String"
+      }
+    }
+  },
+  "statusFixedPaid": "Charge fixe · payée",
+  "statusOver": "Dépassé de {amount} · alerte 100 %",
+  "@statusOver": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "statusWarn90": "Reste {amount} · alerte 90 %",
+  "@statusWarn90": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "statusWarn70": "Reste {amount} · alerte 70 %",
+  "@statusWarn70": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "statusOk": "Reste {amount} · {share}",
+  "@statusOk": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "share": {
+        "type": "String"
+      }
+    }
+  },
+  "ofAmount": "sur {amount}",
+  "@ofAmount": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "createGoal": "Créer un objectif",
+  "totalSaved": "Total épargné",
+  "savedInMonth": "{amount} mis de côté en {month}",
+  "@savedInMonth": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "month": {
+        "type": "String"
+      }
+    }
+  },
+  "noSavingsCap": "Aucun plafond Épargne dans le budget du mois",
+  "savingsCapProgress": "Catégorie Épargne du budget : {saved} / {cap} prévus",
+  "@savingsCapProgress": {
+    "placeholders": {
+      "saved": {
+        "type": "String"
+      },
+      "cap": {
+        "type": "String"
+      }
+    }
+  },
+  "tipMargin": "Vous avez {amount} de marge ce mois-ci. ",
+  "@tipMargin": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "tipPutAside": "Mettre {amount} de côté pour « {goal} » ?",
+  "@tipPutAside": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "goal": {
+        "type": "String"
+      }
+    }
+  },
+  "later": "Plus tard",
+  "saveAmount": "Épargner {amount}",
+  "@saveAmount": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "myGoals": "Mes objectifs",
+  "noGoals": "Aucun objectif pour l’instant",
+  "noGoalsBody": "Fonds de sécurité, rentrée scolaire, équipement… Fixez un montant et suivez votre progression.",
+  "goalReached": "Objectif atteint, bravo !",
+  "goalPerMonthBy": "Mettre {amount}/mois pour être prêt en {when}",
+  "@goalPerMonthBy": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "goalStillToSave": "Encore {amount} à mettre de côté",
+  "@goalStillToSave": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "goalAtMonthly": "À {amount}/mois : atteint en {when}",
+  "@goalAtMonthly": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "goalSavedOf": "{saved} sur {target}",
+  "@goalSavedOf": {
+    "placeholders": {
+      "saved": {
+        "type": "String"
+      },
+      "target": {
+        "type": "String"
+      }
+    }
+  },
+  "addToGoal": "Ajouter {amount} à {goal}",
+  "@addToGoal": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "goal": {
+        "type": "String"
+      }
+    }
+  },
+  "goalNameMissing": "Donnez un nom à votre objectif.",
+  "goalTargetMissing": "Indiquez le montant à atteindre.",
+  "goalCreatedSnack": "Objectif « {name} » créé",
+  "@goalCreatedSnack": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "newGoal": "Nouvel objectif",
+  "goalStyleLabel": "Icône {name}",
+  "@goalStyleLabel": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "goalStyleSecu": "sécurité",
+  "goalStyleEcole": "école",
+  "goalStylePc": "ordinateur",
+  "goalStyleMaison": "maison",
+  "goalStyleAuto": "voiture",
+  "goalStyleSante": "santé",
+  "goalName": "Nom de l’objectif",
+  "goalNameHint": "ex. Fonds de sécurité",
+  "goalTarget": "Montant à atteindre",
+  "exampleAmount": "ex. {amount}",
+  "@exampleAmount": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "planMonthly": "Montant par mois",
+  "planDated": "Date à atteindre",
+  "monthlyOptional": "Je mets de côté chaque mois (facultatif)",
+  "monthEarlier": "Un mois plus tôt",
+  "monthLater": "Un mois plus tard",
+  "inMonths": "dans {count} mois",
+  "@inMonths": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "createTheGoal": "Créer l’objectif",
+  "statistics": "Statistiques",
+  "exportAndArchives": "Exporter et archives",
+  "periodWeek": "Semaine",
+  "periodMonth": "Mois",
+  "periodYear": "Année",
+  "incomeVsExpenses": "Revenus vs dépenses",
+  "periodBalance": "Solde de la période",
+  "byCategory": "Répartition par catégorie",
+  "noExpenseInPeriod": "Aucune dépense sur la période.",
+  "budgetOverruns": "Dépassements de budget",
+  "noBudgetAlert": "Aucun budget en alerte, bravo !",
+  "financialHistory": "Historique financier",
+  "financialHistorySub": "Toutes les opérations, mois par mois",
+  "tipScheduleSaving": "Programmez {amount} d’épargne le 1er de chaque mois.",
+  "@tipScheduleSaving": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "tipAllKept": "Tous vos budgets sont respectés : pensez à augmenter votre épargne.",
+  "reportTitle": "Bilan {ofMonth}",
+  "@reportTitle": {
+    "placeholders": {
+      "ofMonth": {
+        "type": "String"
+      }
+    }
+  },
+  "exportReport": "Exporter le bilan",
+  "monthClosed": "{month} {year} · mois clôturé",
+  "@monthClosed": {
+    "placeholders": {
+      "month": {
+        "type": "String"
+      },
+      "year": {
+        "type": "String"
+      }
+    }
+  },
+  "positive": "Positif",
+  "negative": "Négatif",
+  "youHadLeft": "Il vous est resté",
+  "youOverspent": "Vous avez dépensé de plus",
+  "shareOfIncome": "soit {share} de vos revenus du mois",
+  "@shareOfIncome": {
+    "placeholders": {
+      "share": {
+        "type": "String"
+      }
+    }
+  },
+  "qEarned": "Combien ai-je gagné ?",
+  "qSpent": "Combien ai-je dépensé ?",
+  "noBudgetThatMonth": "Aucun budget défini ce mois-là",
+  "shareOfPlanned": "{share} du budget prévu ({amount})",
+  "@shareOfPlanned": {
+    "placeholders": {
+      "share": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "qLeft": "Combien me reste-t-il ?",
+  "ofWhichSaved": "dont {amount} déjà mis en épargne",
+  "@ofWhichSaved": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "qWhere": "Où est-ce que je dépense le plus ?",
+  "qBudget": "Est-ce que je respecte mon budget ?",
+  "noOverrunThatMonth": "Aucun dépassement ce mois-là. Bravo !",
+  "overrunsLabel": "Dépassements : ",
+  "listAnd": " et ",
+  "qImprove": "Comment puis-je m’améliorer ?",
+  "seeMyBudget": "Voir mon budget {ofMonth}",
+  "@seeMyBudget": {
+    "placeholders": {
+      "ofMonth": {
+        "type": "String"
+      }
+    }
+  },
+  "monthReport": "Bilan du mois",
+  "noReportYet": "Pas encore de bilan",
+  "noReportYetBody": "Votre premier bilan sera prêt le 1er du mois prochain, avec les réponses aux 6 questions sur votre mois.",
+  "allCategories": "Toutes les catégories",
+  "history": "Historique",
+  "exportCsv": "Exporter les transactions en CSV",
+  "searchHint": "Rechercher une opération, une note…",
+  "filterEverything": "Tout",
+  "category": "Catégorie",
+  "balance": "Solde",
+  "noSearchResult": "Aucune opération ne correspond à votre recherche.",
+  "alertsTitle": "Alertes",
+  "markAllRead": "Tout lire",
+  "dailyReminder": "Rappel quotidien",
+  "dailyReminderSub": "Chaque soir à 20:00 pour saisir vos opérations",
+  "alertWhenReaches": "Alerter quand une catégorie atteint",
+  "noAlerts": "Aucune alerte pour le moment.",
+  "unread": "Non lue",
+  "exportTxTitle": "Transactions",
+  "exportTxSub": "Toutes les opérations : date, catégorie, montant, note",
+  "exportBudgetTitle": "Budget prévu / réalisé",
+  "exportBudgetSub": "Plafonds, dépenses réelles et écarts par catégorie (Excel)",
+  "exportStatsTitle": "Statistiques mensuelles",
+  "exportStatsSub": "Graphiques, répartition et bilan du mois",
+  "exportStatsFile": "statistiques",
+  "linesCopied": "{file} · {count, plural, =1{1 ligne copiée} other{{count} lignes copiées}}",
+  "@linesCopied": {
+    "placeholders": {
+      "file": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "exportTitle": "Export & archives",
+  "period": "Période",
+  "whatToExport": "Que voulez-vous exporter ?",
+  "exportAs": "Exporter en {format}",
+  "@exportAs": {
+    "placeholders": {
+      "format": {
+        "type": "String"
+      }
+    }
+  },
+  "fileReady": "Fichier prêt : {detail}",
+  "@fileReady": {
+    "placeholders": {
+      "detail": {
+        "type": "String"
+      }
+    }
+  },
+  "archivedMonths": "Mois archivés",
+  "readOnly": "Consultation seule",
+  "allBudgetsKept": "Tous les budgets respectés",
+  "budgetsKept": "{respected} budgets sur {capped} respectés",
+  "@budgetsKept": {
+    "placeholders": {
+      "respected": {
+        "type": "int"
+      },
+      "capped": {
+        "type": "int"
+      }
+    }
+  },
+  "archiveNote": "Chaque mois est archivé automatiquement à sa clôture et reste consultable à tout moment.",
+  "catCreatedSnack": "Catégorie « {name} » créée",
+  "@catCreatedSnack": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "myCategories": "Mes catégories",
+  "myCategoriesIntro": "Ajoutez vos propres catégories : tontine, scolarité, famille… Elles apparaissent dans la saisie, les budgets et les statistiques.",
+  "myCategoriesCount": "Mes catégories ({count})",
+  "@myCategoriesCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "noCustomYet": "Aucune pour le moment. Touchez « Nouvelle catégorie » pour commencer.",
+  "archivedGroup": "Archivées · gardées dans l’historique",
+  "baseCategories": "Catégories de base · communes à tous",
+  "opsCount": "{count, plural, =0{aucune opération} =1{1 opération} other{{count} opérations}}",
+  "@opsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "activeNameTaken": "Une catégorie active porte déjà ce nom.",
+  "catRestoredSnack": "« {name} » est de nouveau proposée",
+  "@catRestoredSnack": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "catArchivedSnack": "« {name} » archivée. Ses opérations restent dans l’historique.",
+  "@catArchivedSnack": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "renameNamed": "Renommer {name}",
+  "@renameNamed": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "catSavedSnack": "Catégorie « {name} » enregistrée",
+  "@catSavedSnack": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "restore": "Restaurer",
+  "archive": "Archiver",
+  "authGoogleNoIdentity": "Google n’a pas renvoyé d’identité. Réessayez.",
+  "authGoogleFailed": "Connexion Google impossible ({code}). Réessayez.",
+  "@authGoogleFailed": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "authInvalidEmail": "Cette adresse e-mail n’est pas valide.",
+  "authUserDisabled": "Ce compte a été désactivé.",
+  "authWrongCredentials": "E-mail ou mot de passe incorrect.",
+  "authEmailInUse": "Un compte existe déjà avec cet e-mail. Connectez-vous.",
+  "authWeakPassword": "Mot de passe trop faible : au moins 6 caractères.",
+  "authOtherMethod": "Cet e-mail est déjà utilisé avec une autre méthode de connexion.",
+  "authTooMany": "Trop de tentatives. Réessayez dans quelques minutes.",
+  "authNetwork": "Pas de connexion Internet. La première connexion nécessite le réseau.",
+  "authNotEnabled": "Cette méthode de connexion n’est pas activée.",
+  "authUnknown": "Connexion impossible ({code}). Réessayez.",
+  "@authUnknown": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "tagline": "Votre argent, enfin clair.",
+  "continueGoogle": "Continuer avec Google",
+  "continueEmail": "Continuer avec l’e-mail",
+  "haveAccount": "Déjà un compte ?",
+  "signIn": "Se connecter",
+  "fillSignUp": "Renseignez votre nom, votre e-mail et un mot de passe.",
+  "fillSignIn": "Renseignez votre e-mail et votre mot de passe.",
+  "passwordTooShort": "Mot de passe trop court : au moins 6 caractères.",
+  "emailFirst": "Saisissez d’abord votre e-mail, puis touchez « Oublié ? ».",
+  "resetSent": "Lien de réinitialisation envoyé à {email}",
+  "@resetSent": {
+    "placeholders": {
+      "email": {
+        "type": "String"
+      }
+    }
+  },
+  "createYourAccount": "Créez votre compte",
+  "welcomeBack": "Bon retour !",
+  "signUpSub": "C’est gratuit et prend moins d’une minute.",
+  "signInSub": "Connectez-vous pour retrouver votre budget.",
+  "yourName": "Votre nom",
+  "nameHint": "ex. Awa Koné",
+  "email": "E-mail",
+  "emailHint": "ex. awa@exemple.ci",
+  "password": "Mot de passe",
+  "forgot": "Oublié ?",
+  "passwordHintNew": "Au moins 6 caractères",
+  "passwordHint": "Votre mot de passe",
+  "hidePassword": "Masquer le mot de passe",
+  "showPassword": "Afficher le mot de passe",
+  "createMyAccount": "Créer mon compte",
+  "noAccountYet": "Pas encore de compte ?",
+  "createAnAccount": "Créer un compte",
+  "ob1Title": "Votre argent, enfin clair",
+  "ob1Body": "D’un coup d’œil, voyez combien vous avez gagné, dépensé, et surtout combien il vous reste pour finir le mois.",
+  "ob1Art": "Un portefeuille avec des billets et des pièces, et la jauge de ce qu’il vous reste",
+  "ob2Title": "Une dépense, 3 touches",
+  "ob2Body": "Notez chaque dépense au moment où vous la faites : taxi, marché, recharge… En quelques secondes.",
+  "ob2Art": "Un téléphone avec le bouton plus, le montant et les catégories taxi, marché et recharge",
+  "ob3Title": "Fixez vos limites, on veille",
+  "ob3Body": "Donnez un montant à chaque catégorie. L’app vous prévient à 70 %, 90 % et 100 %, avant qu’il ne soit trop tard.",
+  "ob3Art": "Une jauge avec les seuils 70, 90 et 100 pour cent, et une cloche d’alerte",
+  "ob4Title": "Mettez de côté pour vos projets",
+  "ob4Body": "Créez un objectif, l’app calcule combien épargner chaque mois. Votre compte démarre vide : tout ce que vous verrez sera à vous.",
+  "ob4Art": "Une pièce tombe dans un bocal d’épargne, entouré de projets : maison, études, sécurité, voiture",
+  "previousStep": "Étape précédente",
+  "skip": "Passer",
+  "createFreeAccount": "Créer mon compte gratuit",
+  "iHaveAccount": "J’ai déjà un compte",
+  "next": "Suivant",
+  "offlineNote": "Pas de réseau ? Notez quand même : tout se synchronise dès le retour d’Internet.",
+  "stepOfUpper": "ÉTAPE {n} SUR {total}",
+  "@stepOfUpper": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "stepOf": "Étape {n} sur {total}",
+  "@stepOf": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "currency": "Devise",
+  "currencyTitle": "Choisir la devise",
+  "currencySub": "Une seule devise par compte. Les montants ne sont pas convertis.",
+  "currencySearch": "Rechercher : euro, XOF, dollar…",
+  "currencyNoResult": "Aucune devise ne correspond.",
+  "currencyConfirmTitle": "Passer en {name} ?",
+  "@currencyConfirmTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "currencyConfirmBody": "Les montants déjà saisis ne sont pas convertis : {before} deviendra {after}. Changez de devise seulement si vous vous êtes trompé ou si vous recommencez votre suivi.",
+  "@currencyConfirmBody": {
+    "placeholders": {
+      "before": {
+        "type": "String"
+      },
+      "after": {
+        "type": "String"
+      }
+    }
+  },
+  "change": "Changer",
+  "currencyChangedSnack": "Devise : {name}",
+  "@currencyChangedSnack": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "language": "Langue",
+  "languageTitle": "Choisir la langue",
+  "languageDevice": "Langue du téléphone",
+  "languageDeviceSub": "Actuellement : {name}",
+  "@languageDeviceSub": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "languageAuto": "Automatique · {name}",
+  "@languageAuto": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "langFr": "Français",
+  "langEn": "English",
+  "comingSoon": "{what} : bientôt disponible",
+  "@comingSoon": {
+    "placeholders": {
+      "what": {
+        "type": "String"
+      }
+    }
+  },
+  "profileTitle": "Profil & paramètres",
+  "editProfile": "Modification du profil",
+  "edit": "Modifier",
+  "dataSynced": "Données synchronisées",
+  "syncPending": "Synchro en attente",
+  "syncConnecting": "Connexion au cloud en cours…",
+  "upToDateNow": "À jour · à l’instant",
+  "upToDateMinutes": "À jour · il y a {minutes} min",
+  "@upToDateMinutes": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "upToDateAt": "À jour · le {date} à {time}",
+  "@upToDateAt": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "pendingOffline": "{count, plural, =1{1 opération saisie hors ligne} other{{count} opérations saisies hors ligne}}",
+  "@pendingOffline": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "syncNow": "Synchroniser",
+  "preferences": "Préférences",
+  "customCategoriesSub": "{count, plural, =0{Créer vos propres catégories} =1{1 catégorie personnelle} other{{count} catégories personnelles}}",
+  "@customCategoriesSub": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "monthStart": "Début du mois budgétaire",
+  "monthStartSub": "Le 1er de chaque mois",
+  "monthStartShort": "Début du mois",
+  "dailyReminderAt": "Tous les jours à 20:00",
+  "budgetAlerts": "Alertes de budget",
+  "disabled": "Désactivées",
+  "alertsAtThresholds": "À {list} % d’une catégorie",
+  "@alertsAtThresholds": {
+    "placeholders": {
+      "list": {
+        "type": "String"
+      }
+    }
+  },
+  "monthEndReport": "Bilan de fin de mois",
+  "monthEndReportSub": "Envoyé le 1er du mois suivant",
+  "data": "Données",
+  "autoBackup": "Sauvegarde automatique",
+  "autoBackupSub": "Copie chiffrée dans le cloud",
+  "offlineMode": "Mode hors connexion",
+  "offlineModeSub": "Saisie et consultation sans Internet",
+  "offlineAlwaysOn": "Toujours actif : vos saisies hors ligne sont envoyées dès le retour du réseau.",
+  "exportSub": "CSV, Excel, PDF · mois archivés",
+  "security": "Sécurité",
+  "appLock": "Verrouillage de l’app",
+  "appLockSub": "Empreinte ou code PIN à l’ouverture",
+  "hideOnStart": "Masquer les montants à l’ouverture",
+  "hideOnStartSub": "Comme le bouton œil de l’accueil",
+  "changePassword": "Changer le mot de passe",
+  "changePasswordSub": "Recevoir un lien par e-mail",
+  "passwordChangeShort": "Changement de mot de passe",
+  "linkSent": "Lien envoyé à {email}",
+  "@linkSent": {
+    "placeholders": {
+      "email": {
+        "type": "String"
+      }
+    }
+  },
+  "signOut": "Se déconnecter",
+  "versionSuffix": " · version {version}",
+  "@versionSuffix": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "copyright": "© {year} Obité Franck · Développeur mobile Flutter",
+  "@copyright": {
+    "placeholders": {
+      "year": {
+        "type": "String"
+      }
+    }
+  }
+}

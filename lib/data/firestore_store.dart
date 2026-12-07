@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart' hide Transaction;
 import 'package:flutter/foundation.dart' hide Category;
 
+import '../app/format.dart';
 import 'app_state.dart';
 import 'catalog.dart';
 import 'models.dart';
@@ -13,7 +14,12 @@ import 'models.dart';
 /// * `transactions/{id}`: operations (loaded from 1 January of last year, enough
 ///   for every comparison the statistics make);
 /// * `plans/{yyyy-mm}`: monthly budget;
-/// * `goals/{id}`: savings goals.
+/// * `goals/{id}`: savings goals;
+/// * `categories/{id}`: personal categories.
+///
+/// Amounts are stored in units of the account's currency (`settings.currency`),
+/// e.g. 12500 for 12 500 FCFA or 12.5 for 12,50 €, and kept in memory as whole
+/// [Money] units.
 ///
 /// Firestore keeps a local cache: the app reads and writes offline, and a
 /// write stays "pending" (`hasPendingWrites`) until the server confirms it.
@@ -65,16 +71,16 @@ class FirestoreStore implements RemoteStore {
   void putTransaction(Transaction t) => _run(_txs.doc(t.id).set(_txData(t)));
 
   @override
-  void putPlan(String key, MonthPlan plan) => _run(_plans.doc(key).set({'global': plan.global, 'caps': plan.caps}));
+  void putPlan(String key, MonthPlan plan) => _run(_plans.doc(key).set({'global': _out(plan.global), 'caps': plan.caps.map((k, v) => MapEntry(k, _out(v)))}));
 
   @override
   void putGoal(SavingsGoal g) => _run(
     _goals.doc(g.id).set({
       'name': g.name,
-      'target': g.target,
-      'saved': g.saved,
+      'target': _out(g.target),
+      'saved': _out(g.saved),
       'style': g.style,
-      'monthly': g.monthly,
+      'monthly': g.monthly == null ? null : _out(g.monthly!),
       'deadline': g.deadline == null ? null : Timestamp.fromDate(g.deadline!),
       'createdAt': FieldValue.serverTimestamp(),
     }),
@@ -96,7 +102,7 @@ class FirestoreStore implements RemoteStore {
   @override
   void contribute(SavingsGoal goal, int amount, Transaction t) {
     final batch = _db.batch()
-      ..update(_goals.doc(goal.id), {'saved': FieldValue.increment(amount)})
+      ..update(_goals.doc(goal.id), {'saved': FieldValue.increment(_out(amount))})
       ..set(_txs.doc(t.id), _txData(t));
     _run(batch.commit());
   }
@@ -115,7 +121,7 @@ class FirestoreStore implements RemoteStore {
   Map<String, Object?> _txData(Transaction t) => {
     'label': t.label,
     'categoryId': t.categoryId,
-    'amount': t.amount,
+    'amount': _out(t.amount),
     'type': t.isExpense ? 'expense' : 'income',
     'date': Timestamp.fromDate(t.date),
     'hasTime': t.hasTime,
@@ -131,7 +137,7 @@ class FirestoreStore implements RemoteStore {
       id: d.id,
       label: m['label'] as String? ?? '',
       categoryId: m['categoryId'] as String? ?? 'autre',
-      amount: (m['amount'] as num).toInt(),
+      amount: _in(m['amount'] as num),
       type: m['type'] == 'income' ? TxType.income : TxType.expense,
       date: (m['date'] as Timestamp).toDate(),
       hasTime: m['hasTime'] as bool? ?? true,
@@ -141,7 +147,7 @@ class FirestoreStore implements RemoteStore {
   }
 
   static MonthPlan _plan(Map<String, dynamic> m) =>
-      MonthPlan(global: (m['global'] as num?)?.toInt() ?? 0, caps: {for (final e in ((m['caps'] as Map?) ?? const {}).entries) e.key as String: (e.value as num).toInt()});
+      MonthPlan(global: _in(m['global'] as num? ?? 0), caps: {for (final e in ((m['caps'] as Map?) ?? const {}).entries) e.key as String: _in(e.value as num)});
 
   static List<Category> _categoriesOf(List<QueryDocumentSnapshot<Map<String, dynamic>>> docs) {
     final sorted = [...docs]..sort((a, b) => ((a.data()['createdAt'] as Timestamp?)?.millisecondsSinceEpoch ?? 0).compareTo((b.data()['createdAt'] as Timestamp?)?.millisecondsSinceEpoch ?? 0));
@@ -164,13 +170,16 @@ class FirestoreStore implements RemoteStore {
     return SavingsGoal(
       id: d.id,
       name: m['name'] as String? ?? '',
-      target: (m['target'] as num?)?.toInt() ?? 0,
-      saved: (m['saved'] as num?)?.toInt() ?? 0,
+      target: _in(m['target'] as num? ?? 0),
+      saved: _in(m['saved'] as num? ?? 0),
       style: m['style'] as String? ?? 'secu',
-      monthly: (m['monthly'] as num?)?.toInt(),
+      monthly: m['monthly'] is num ? _in(m['monthly'] as num) : null,
       deadline: (m['deadline'] as Timestamp?)?.toDate(),
     );
   }
+
+  static num _out(int v) => Money.toMajor(v);
+  static int _in(num v) => Money.fromMajor(v);
 
   /// Writes resolve only once the server confirms: never await them in the UI.
   static void _run(Future<void> write) => write.catchError(_log);

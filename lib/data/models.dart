@@ -8,8 +8,8 @@ enum TxType { expense, income }
 class Category {
   const Category({
     required this.id,
-    required this.name,
-    required this.shortLabel,
+    required this._name,
+    required this._shortLabel,
     required this.icon,
     required this.bg,
     required this.fg,
@@ -22,8 +22,12 @@ class Category {
   });
 
   final String id;
-  final String name;
-  final String shortLabel;
+  final String _name;
+  final String _shortLabel;
+
+  /// Base categories are named in the app language; personal ones as typed.
+  String get name => custom ? _name : Catalog.baseName(id) ?? _name;
+  String get shortLabel => custom ? _shortLabel : Catalog.baseName(id, short: true) ?? _shortLabel;
   final String icon;
   final Color bg;
   final Color fg;
@@ -62,7 +66,7 @@ class Transaction {
   final String label;
   final String categoryId;
 
-  /// Always positive, in FCFA.
+  /// Always positive, in [Money] units of the account's currency.
   final int amount;
   final TxType type;
   final DateTime date;

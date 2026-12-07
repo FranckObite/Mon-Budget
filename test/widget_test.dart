@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:mon_budget/app/currency.dart';
 import 'package:mon_budget/app/format.dart';
 import 'package:mon_budget/app/router.dart';
 import 'package:mon_budget/data/app_state.dart';
@@ -12,7 +13,10 @@ import 'package:mon_budget/main.dart';
 import 'package:mon_budget/screens/ajout_screen.dart';
 import 'package:mon_budget/widgets/common.dart';
 
-/// In-memory stand-in for Firestore that records every write.
+/// Test amounts are written in FCFA and scaled to the stored [Money] units.
+const u = Money.scale;
+
+/// In-memory stand-in for Firestore that records every write (amounts in currency units, as stored).
 class FakeStore implements RemoteStore {
   final writes = <String>[];
   RemoteListener? listener;
@@ -29,22 +33,23 @@ class FakeStore implements RemoteStore {
   @override
   String newId() => 'fake-${_seq++}';
   @override
-  void putTransaction(Transaction t) => writes.add('tx:${t.categoryId}:${t.amount}');
+  void putTransaction(Transaction t) => writes.add('tx:${t.categoryId}:${Money.toMajor(t.amount)}');
   @override
-  void putPlan(String key, MonthPlan plan) => writes.add('plan:$key:${plan.global}');
+  void putPlan(String key, MonthPlan plan) => writes.add('plan:$key:${Money.toMajor(plan.global)}');
   @override
   void putGoal(SavingsGoal goal) => writes.add('goal:${goal.name}');
   @override
   void putCategory(Category c, {bool isNew = false}) => writes.add('category:${c.name}:${c.archived ? 'archived' : 'active'}');
   @override
-  void contribute(SavingsGoal goal, int amount, Transaction t) => writes.add('contribute:${goal.name}:$amount');
+  void contribute(SavingsGoal goal, int amount, Transaction t) => writes.add('contribute:${goal.name}:${Money.toMajor(amount)}');
   @override
   void putSettings(Map<String, Object?> settings) => writes.add('settings');
   @override
   Future<void> sync() async {}
 }
 
-AppState newAccount(FakeStore store) => AppState.live(auth: null)..bindAccount(const Account(uid: 'u1', name: 'Awa Koné', email: 'awa@exemple.ci'), store);
+/// A new (empty) account, with the interface in French.
+AppState newAccount(FakeStore store) => AppState.live(auth: null, language: 'fr')..bindAccount(const Account(uid: 'u1', name: 'Awa Koné', email: 'awa@exemple.ci'), store);
 
 void main() {
   setUpAll(() async {
@@ -56,27 +61,67 @@ void main() {
     await loader.load();
   });
 
+  // AppFormat is global: every test starts in French and FCFA.
+  setUp(() {
+    AppFormat.lang = 'fr';
+    AppFormat.currency = Currencies.xof;
+  });
+
   group('format', () {
     test('FCFA amounts use spaced thousands and a true minus sign', () {
-      expect(fmt(351000), '351 000');
-      expect(fcfaSigned(-12500), '−12 500 FCFA');
-      expect(fmtSigned(650000), '+650 000');
-      expect(fcfaSigned(0), '0\u00A0FCFA');
-      expect(fmtShort(351000), '351 k');
-      expect(fmtShort(1260000), '1,3 M');
+      expect(fmt(351000 * u), '351 000');
+      expect(moneySigned(-12500 * u), '−12\u00A0500\u00A0FCFA');
+      expect(fmtSigned(650000 * u), '+650\u00A0000');
+      expect(moneySigned(0), '0\u00A0FCFA');
+      expect(fmtShort(351000 * u), '351\u00A0k');
+      expect(fmtShort(1260000 * u), '1,3\u00A0M');
+    });
+
+    test('euro and dollar: decimals only when needed, symbol placed per language', () {
+      AppFormat.currency = Currencies.eur;
+      expect(money(12500), '12,50\u00A0€');
+      expect(money(1200 * u), '1\u00A0200\u00A0€');
+      expect(moneySigned(-3 * u), '−3\u00A0€');
+      AppFormat.lang = 'en';
+      expect(money(12500), '€12.50');
+      expect(moneySigned(-1234500), '−€1,234.50');
+      AppFormat.currency = Currencies.usd;
+      expect(money(1200 * u), r'$1,200');
+      expect(pct(0.45), '45%');
+      AppFormat.currency = Currencies.xof;
+      expect(money(12500 * u), '12,500\u00A0FCFA', reason: 'FCFA stays after the number');
+    });
+
+    test('typed amounts are parsed to the currency precision', () {
+      expect(parseAmount('150 000'), 150000 * u);
+      expect(parseAmount('150.000'), 150000 * u, reason: 'grouped thousands in FCFA');
+      expect(parseAmount(''), isNull);
+      AppFormat.currency = Currencies.eur;
+      expect(parseAmount('12,5'), 12500);
+      expect(parseAmount('12.50'), 12500);
+      expect(parseAmount('12,505'), isNull, reason: 'no thousandths of a euro');
+      AppFormat.currency = Currencies.byCode('TND')!;
+      expect(parseAmount('2,350'), 2350);
+    });
+
+    test('stored amounts round-trip with Firestore units', () {
+      expect(Money.toMajor(12500 * u), 12500);
+      expect(Money.toMajor(12500), 12.5);
+      expect(Money.fromMajor(12.5), 12500);
+      expect(Money.fromMajor(0.1 + 0.2), 300);
     });
   });
 
   group('AppState (demo data)', () {
     test('month totals match the mockups', () {
       final s = AppState.demo();
-      expect(s.income, 650000);
-      expect(s.expense, 351000);
-      expect(s.balance, 299000);
-      expect(s.budgetLeft, 99000);
+      expect(s.income, 650000 * u);
+      expect(s.expense, 351000 * u);
+      expect(s.balance, 299000 * u);
+      expect(s.budgetLeft, 99000 * u);
       expect((s.consumption * 100).round(), 78);
       expect(s.daysLeft, 21);
-      expect(s.perDay, 4700);
+      expect(s.perDay, 4700 * u);
     });
 
     test('70/90/100 % thresholds flag the 3 categories to watch', () {
@@ -87,8 +132,8 @@ void main() {
 
     test('adding an expense updates totals and is pending sync until synced', () {
       final s = AppState.demo();
-      s.addTransaction(type: TxType.expense, categoryId: 'alim', amount: 5000, date: s.now, hasTime: true);
-      expect(s.expense, 356000);
+      s.addTransaction(type: TxType.expense, categoryId: 'alim', amount: 5000 * u, date: s.now, hasTime: true);
+      expect(s.expense, 356000 * u);
       expect(s.pendingCount, 2);
       s.syncNow();
       expect(s.pendingCount, 0);
@@ -117,10 +162,10 @@ void main() {
     test('every change is sent to the remote store', () {
       final store = FakeStore();
       final s = newAccount(store);
-      s.saveBudget(global: 300000, caps: {'alim': 100000}, repeat: true);
-      s.addTransaction(type: TxType.expense, categoryId: 'alim', amount: 75000, date: s.now, hasTime: true);
-      s.addGoal(name: 'Fonds de sécurité', target: 500000, style: 'secu', monthly: 25000);
-      s.contribute(s.goals.single, 10000);
+      s.saveBudget(global: 300000 * u, caps: {'alim': 100000 * u}, repeat: true);
+      s.addTransaction(type: TxType.expense, categoryId: 'alim', amount: 75000 * u, date: s.now, hasTime: true);
+      s.addGoal(name: 'Fonds de sécurité', target: 500000 * u, style: 'secu', monthly: 25000 * u);
+      s.contribute(s.goals.single, 10000 * u);
       expect(store.writes, containsAllInOrder(['plan:${MonthPlan.key(s.year, s.month)}:300000', 'tx:alim:75000', 'goal:Fonds de sécurité', 'contribute:Fonds de sécurité:10000']));
       expect(s.watched.single.level, BudgetLevel.warn70);
       expect(s.pendingCount, 2);
@@ -131,15 +176,15 @@ void main() {
       final s = newAccount(store);
       final last = DateTime(s.year, s.month - 1, 15);
       store.listener!.onPlans({
-        MonthPlan.key(last.year, last.month): const MonthPlan(global: 200000, caps: {'alim': 50000}),
+        MonthPlan.key(last.year, last.month): const MonthPlan(global: 200000 * u, caps: {'alim': 50000 * u}),
       });
       store.listener!.onTransactions([
-        Transaction(id: 'a', label: 'Marché', categoryId: 'alim', amount: 60000, type: TxType.expense, date: last),
-        Transaction(id: 'b', label: 'Salaire', categoryId: 'salaire', amount: 400000, type: TxType.income, date: last),
+        Transaction(id: 'a', label: 'Marché', categoryId: 'alim', amount: 60000 * u, type: TxType.expense, date: last),
+        Transaction(id: 'b', label: 'Salaire', categoryId: 'salaire', amount: 400000 * u, type: TxType.income, date: last),
       ], fromServer: true);
-      expect(s.globalBudget, 200000);
+      expect(s.globalBudget, 200000 * u);
       final a = s.lastClosedMonth!;
-      expect((a.month, a.spent, a.income), (last.month, 60000, 400000));
+      expect((a.month, a.spent, a.income), (last.month, 60000 * u, 400000 * u));
       expect(a.overCategories, ['alim']);
       expect(s.lastSync, isNotNull);
     });
@@ -165,13 +210,13 @@ void main() {
       final store = FakeStore();
       final s = newAccount(store);
       final c = s.addCategory(name: 'Mariage', type: TxType.expense, icon: 'gift', color: 'rose')!;
-      s.saveBudget(global: 100000, caps: {c.id: 20000, 'alim': 50000}, repeat: true);
-      s.addTransaction(type: TxType.expense, categoryId: c.id, amount: 15000, date: s.now, hasTime: true);
+      s.saveBudget(global: 100000 * u, caps: {c.id: 20000 * u, 'alim': 50000 * u}, repeat: true);
+      s.addTransaction(type: TxType.expense, categoryId: c.id, amount: 15000 * u, date: s.now, hasTime: true);
       s.archiveCategory(c.id);
       expect(s.expenseCategories.map((c) => c.name), isNot(contains('Mariage')));
       expect(s.category(c.id).name, 'Mariage');
       expect(s.caps.containsKey(c.id), isFalse);
-      expect(s.caps['alim'], 50000);
+      expect(s.caps['alim'], 50000 * u);
       expect(s.budgets.map((b) => b.category.name), contains('Mariage'), reason: 'still spent this month');
       expect(store.writes, containsAllInOrder(['category:Mariage:archived']));
       s.restoreCategory(c.id);
@@ -183,14 +228,14 @@ void main() {
       final s = newAccount(store);
       final c = s.addCategory(name: 'Tontine', type: TxType.expense, icon: 'users', color: 'violet')!;
       s.addCategory(name: 'Scolarité', type: TxType.expense, icon: 'school', color: 'amber');
-      s.addTransaction(type: TxType.expense, categoryId: c.id, amount: 10000, date: s.now, hasTime: true);
+      s.addTransaction(type: TxType.expense, categoryId: c.id, amount: 10000 * u, date: s.now, hasTime: true);
       expect(s.updateCategory(c.id, name: 'Transport', icon: 'users', color: 'violet'), isNull);
       expect(s.updateCategory(c.id, name: 'scolarité', icon: 'users', color: 'violet'), isNull);
       expect(s.categoryNameProblem('Tontine', TxType.expense, renaming: c.id), isNull, reason: 'its own name');
       final r = s.updateCategory(c.id, name: 'Tontine du quartier', icon: 'money', color: 'teal')!;
       expect((r.id, r.name, r.iconKey, r.colorKey), (c.id, 'Tontine du quartier', 'money', 'teal'));
       expect(s.category(s.allTransactions.first.categoryId).name, 'Tontine du quartier');
-      expect(s.spentIn(c.id), 10000);
+      expect(s.spentIn(c.id), 10000 * u);
       expect(store.writes.last, 'category:Tontine du quartier:active');
     });
 
@@ -409,7 +454,7 @@ void main() {
       await tester.tap(find.text('Créer l’objectif'));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
-      expect(s.goals.single.target, 500000);
+      expect(s.goals.single.target, 500000 * u);
       expect(find.text('Rentrée scolaire'), findsOneWidget);
     });
 
@@ -425,6 +470,113 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Dernières opérations'), findsOneWidget);
       expect(find.textContaining('5\u00A0000\u00A0FCFA'), findsWidgets);
+    });
+  });
+
+  group('universal: currency and language', () {
+    Future<AppState> pumpState(WidgetTester tester, AppState s, String route) async {
+      tester.view.physicalSize = const Size(390 * 3, 844 * 3);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+      HomeShell.tab.value = 0;
+      await tester.pumpWidget(MonBudgetApp(key: ValueKey(route), state: s, initialRoute: route));
+      await tester.pumpAndSettle();
+      return s;
+    }
+
+    testWidgets('every screen renders in English with dollars, without overflow', (tester) async {
+      for (final route in [Routes.onboarding, Routes.connexion, Routes.connexionEmail, Routes.home, Routes.ajout, Routes.historique, Routes.notifications, Routes.budgetEdit, Routes.bilan, Routes.export, Routes.profil, Routes.categories]) {
+        final s = AppState.demo()
+          ..setLanguage('en')
+          ..setCurrency(Currencies.usd);
+        await pumpState(tester, s, route);
+        expect(tester.takeException(), isNull, reason: route);
+        if (route == Routes.home) {
+          expect(find.text('Latest transactions'), findsOneWidget);
+          expect(find.text('Home'), findsOneWidget);
+          expect(find.textContaining(r'$12,500'), findsWidgets);
+          for (final i in [1, 2, 3]) {
+            HomeShell.tab.value = i;
+            await tester.pumpAndSettle();
+            expect(tester.takeException(), isNull, reason: 'tab $i');
+          }
+          for (final p in ['Week', 'Year']) {
+            await tester.tap(find.text(p));
+            await tester.pumpAndSettle();
+            expect(tester.takeException(), isNull, reason: p);
+          }
+        }
+      }
+    });
+
+    testWidgets('profile: the language can be switched to English and back', (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final s = await pumpState(tester, AppState.demo(), Routes.profil);
+      await tester.tap(find.text('Langue'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('English'));
+      await tester.pumpAndSettle();
+      expect(s.language, 'en');
+      expect(find.text('Profile & settings'), findsOneWidget);
+      expect(find.text('Food & groceries'), findsNothing);
+      await tester.tap(find.text('Language'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Français'));
+      await tester.pumpAndSettle();
+      expect(find.text('Profil & paramètres'), findsOneWidget);
+      expect((await SharedPreferences.getInstance()).getString('language'), 'fr');
+    });
+
+    testWidgets('profile: switching to euro warns that amounts are not converted', (tester) async {
+      final s = await pumpState(tester, AppState.demo(), Routes.profil);
+      await tester.tap(find.text('Devise'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.descendant(of: find.byType(BottomSheet), matching: find.byType(TextField)), 'eur');
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Euro'));
+      await tester.pumpAndSettle();
+      expect(find.text('Passer en Euro ?'), findsOneWidget);
+      expect(find.textContaining('12\u00A0500\u00A0FCFA deviendra 12\u00A0500\u00A0€'), findsOneWidget);
+      await tester.tap(find.text('Changer'));
+      await tester.pumpAndSettle();
+      expect(s.currency, Currencies.eur);
+      expect(s.income, 650000 * u, reason: 'no conversion');
+      expect(find.textContaining('Euro (€ · EUR)'), findsOneWidget);
+    });
+
+    testWidgets('keypad: decimal point for the euro, saved to the cent', (tester) async {
+      final s = AppState.demo()..setCurrency(Currencies.eur);
+      await pumpState(tester, s, Routes.ajout);
+      expect(find.bySemanticsLabel('Trois zéros'), findsNothing);
+      for (final k in ['1', '2', 'Virgule', '5', '0', '9']) {
+        await tester.tap(find.bySemanticsLabel(k));
+        await tester.pump();
+      }
+      expect(find.textContaining('12,50'), findsWidgets, reason: 'third decimal ignored');
+      final before = s.expense;
+      await tester.tap(find.text('Enregistrer la dépense'));
+      await tester.pumpAndSettle();
+      expect(s.expense - before, 12500);
+    });
+
+    testWidgets('a new account takes the currency of the phone’s country; FCFA data stays FCFA', (tester) async {
+      addTearDown(tester.platformDispatcher.clearLocalesTestValue);
+      tester.platformDispatcher.localesTestValue = const [Locale('fr', 'SN')];
+      expect(newAccount(FakeStore()).currency, Currencies.xof);
+      tester.platformDispatcher.localesTestValue = const [Locale('fr', 'FR')];
+      final store = FakeStore();
+      final s = newAccount(store);
+      expect(s.currency, Currencies.eur);
+      expect(s.currencyChosen, isFalse);
+      s.addTransaction(type: TxType.expense, categoryId: 'alim', amount: 12500, date: s.now, hasTime: true);
+      expect(s.currencyChosen, isTrue, reason: 'pinned at the first operation');
+      expect(store.writes, containsAllInOrder(['settings', 'tx:alim:12.5']));
+
+      final old = newAccount(FakeStore());
+      old.onTransactions([Transaction(id: 'a', label: 'Marché', categoryId: 'alim', amount: 5000 * u, type: TxType.expense, date: old.now)], fromServer: true);
+      expect(old.currency, Currencies.xof, reason: 'accounts from before currencies hold FCFA');
+      old.onSettings({'currency': 'GNF'});
+      expect(old.currency.code, 'GNF');
     });
   });
 }

@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 
+import '../app/format.dart';
 import '../app/icons.dart';
 import '../app/router.dart';
 import '../app/theme.dart';
 import '../data/app_state.dart';
+import '../l10n/l10n.dart';
 import '../data/models.dart';
 import '../widgets/common.dart';
 
@@ -23,6 +25,7 @@ class NotificationsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
+    final l = context.l10n;
     final groups = <String, List<AppNotification>>{};
     for (final n in s.notifications) {
       (groups[n.group] ??= []).add(n);
@@ -37,10 +40,10 @@ class NotificationsScreen extends StatelessWidget {
           children: [
             Row(
               children: [
-                SquareIconButton(icon: AppIcons.chevronLeft, label: 'Retour', strokeWidth: 2, onTap: () => Navigator.of(context).maybePop()),
+                SquareIconButton(icon: AppIcons.chevronLeft, label: l.back, strokeWidth: 2, onTap: () => Navigator.of(context).maybePop()),
                 Expanded(
                   child: Text(
-                    'Alertes',
+                    l.alertsTitle,
                     textAlign: TextAlign.center,
                     style: ts(17, weight: FontWeight.w700),
                   ),
@@ -49,7 +52,7 @@ class NotificationsScreen extends StatelessWidget {
                   onPressed: s.unreadCount == 0 ? null : s.markNotificationsRead,
                   style: TextButton.styleFrom(minimumSize: const Size(44, 44), padding: const EdgeInsets.symmetric(horizontal: 4)),
                   child: Text(
-                    'Tout lire',
+                    l.markAllRead,
                     style: ts(13, weight: FontWeight.w700, color: s.unreadCount == 0 ? AppColors.chartIdle : AppColors.teal),
                   ),
                 ),
@@ -69,14 +72,14 @@ class NotificationsScreen extends StatelessWidget {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text('Rappel quotidien', style: ts(14, weight: FontWeight.w700)),
+                            Text(l.dailyReminder, style: ts(14, weight: FontWeight.w700)),
                             const SizedBox(height: 2),
-                            Text('Chaque soir à 20:00 pour saisir vos opérations', style: ts(12, color: AppColors.muted)),
+                            Text(l.dailyReminderSub, style: ts(12, color: AppColors.muted)),
                           ],
                         ),
                       ),
                       const SizedBox(width: 12),
-                      AppSwitch(value: s.dailyReminder, label: 'Rappel quotidien', onChanged: s.setDailyReminder),
+                      AppSwitch(value: s.dailyReminder, label: l.dailyReminder, onChanged: s.setDailyReminder),
                     ],
                   ),
                   const Padding(
@@ -84,7 +87,7 @@ class NotificationsScreen extends StatelessWidget {
                     child: Divider(height: 1, color: AppColors.hairline),
                   ),
                   Text(
-                    'Alerter quand une catégorie atteint',
+                    l.alertWhenReaches,
                     style: ts(13, weight: FontWeight.w600, color: AppColors.slate),
                   ),
                   const SizedBox(height: 8),
@@ -92,7 +95,7 @@ class NotificationsScreen extends StatelessWidget {
                     children: [
                       for (final t in const [70, 90, 100]) ...[
                         PillChip(
-                          label: '$t %',
+                          label: percent(t),
                           height: 38,
                           selected: s.thresholds.contains(t),
                           leading: Container(
@@ -113,7 +116,7 @@ class NotificationsScreen extends StatelessWidget {
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 40),
                 child: Text(
-                  'Aucune alerte pour le moment.',
+                  l.noAlerts,
                   textAlign: TextAlign.center,
                   style: ts(14, color: AppColors.muted),
                 ),
@@ -144,7 +147,7 @@ class _NotificationCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final (icon, bg, fg) = style;
     return Semantics(
-      label: n.unread ? 'Non lue' : null,
+      label: n.unread ? context.l10n.unread : null,
       child: AppCard(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
         onTap: () {

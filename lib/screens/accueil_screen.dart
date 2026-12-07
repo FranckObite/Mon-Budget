@@ -6,6 +6,7 @@ import '../app/router.dart';
 import '../app/theme.dart';
 import '../data/app_state.dart';
 import '../data/models.dart';
+import '../l10n/l10n.dart';
 import '../widgets/common.dart';
 
 /// 1 · Accueil — tableau de bord financier (spec 3.4).
@@ -15,6 +16,7 @@ class AccueilScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
+    final l = context.l10n;
     final watched = s.watched;
     return PageScroll(
       children: [
@@ -23,11 +25,11 @@ class AccueilScreen extends StatelessWidget {
         Row(
           children: [
             Expanded(
-              child: _FlowCard(label: 'Revenus', value: s.mask(fmtSigned(s.income)), icon: AppIcons.arrowUpRight, bg: AppColors.positiveBg, fg: AppColors.positive, type: TxType.income),
+              child: _FlowCard(label: l.homeIncome, value: s.mask(fmtSigned(s.income)), icon: AppIcons.arrowUpRight, bg: AppColors.positiveBg, fg: AppColors.positive, type: TxType.income),
             ),
             const SizedBox(width: 12),
             Expanded(
-              child: _FlowCard(label: 'Dépenses', value: s.mask(fmtSigned(-s.expense)), icon: AppIcons.arrowDownLeft, bg: AppColors.negativeBg, fg: AppColors.negative, type: TxType.expense),
+              child: _FlowCard(label: l.homeExpenses, value: s.mask(fmtSigned(-s.expense)), icon: AppIcons.arrowDownLeft, bg: AppColors.negativeBg, fg: AppColors.negative, type: TxType.expense),
             ),
           ],
         ),
@@ -42,11 +44,11 @@ class AccueilScreen extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Solde disponible',
+                      l.homeBalance,
                       style: ts(13, weight: FontWeight.w500, color: AppColors.muted),
                     ),
                     const SizedBox(height: 2),
-                    Text('Revenus − dépenses', style: ts(12, color: AppColors.muted)),
+                    Text(l.homeBalanceSub, style: ts(12, color: AppColors.muted)),
                   ],
                 ),
               ),
@@ -58,8 +60,8 @@ class AccueilScreen extends StatelessWidget {
           LinkCard(
             bg: AppColors.alertBg,
             icon: const IconTile(icon: AppIcons.warning, bg: AppColors.alertIconBg, fg: AppColors.alertIcon, size: 40, radius: 12),
-            title: watched.length == 1 ? '1 budget à surveiller' : '${watched.length} budgets à surveiller',
-            subtitle: watched.map((b) => b.level == BudgetLevel.over ? '${b.category.shortLabel} dépassé' : '${b.category.shortLabel} ${pct(b.ratio)}').join(' · '),
+            title: l.homeWatched(watched.length),
+            subtitle: watched.map((b) => b.level == BudgetLevel.over ? l.categoryOver(b.category.shortLabel) : '${b.category.shortLabel} ${pct(b.ratio)}').join(' · '),
             subtitleColor: AppColors.alertText,
             chevronColor: AppColors.alertIcon,
             onTap: () => openTarget(context, Routes.budgets),
@@ -77,12 +79,13 @@ class _Header extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final unread = state.unreadCount;
+    final l = context.l10n;
     return Row(
       children: [
         Expanded(
           child: Semantics(
             button: true,
-            label: 'Profil et paramètres',
+            label: l.profileAndSettings,
             child: InkWell(
               borderRadius: BorderRadius.circular(22),
               onTap: () => Navigator.of(context).pushNamed(Routes.profil),
@@ -103,7 +106,7 @@ class _Header extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('Bonjour,', style: ts(13, color: AppColors.muted)),
+                        Text(l.hello, style: ts(13, color: AppColors.muted)),
                         const SizedBox(height: 2),
                         Text(
                           state.displayName,
@@ -119,11 +122,11 @@ class _Header extends StatelessWidget {
             ),
           ),
         ),
-        SquareIconButton(icon: AppIcons.eye, label: state.hideAmounts ? 'Afficher les montants' : 'Masquer les montants', onTap: state.toggleHide),
+        SquareIconButton(icon: AppIcons.eye, label: state.hideAmounts ? l.showAmounts : l.hideAmounts, onTap: state.toggleHide),
         const SizedBox(width: 8),
         SquareIconButton(
           icon: AppIcons.bell,
-          label: unread == 0 ? 'Alertes et notifications' : 'Alertes et notifications, $unread nouvelles',
+          label: unread == 0 ? l.alerts : l.alertsUnread(unread),
           badge: unread > 0,
           onTap: () => Navigator.of(context).pushNamed(Routes.notifications),
         ),
@@ -140,6 +143,7 @@ class _HeroCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = state;
     final small = ts(12, color: AppColors.heroMuted, tabular: true);
+    final l = context.l10n;
     if (!s.hasBudget) return _NoBudgetHero(state: s);
     return Container(
       padding: const EdgeInsets.fromLTRB(22, 22, 22, 20),
@@ -151,7 +155,7 @@ class _HeroCard extends StatelessWidget {
             children: [
               Expanded(
                 child: Text(
-                  'Budget restant · ${monthNames[s.month - 1]}',
+                  l.budgetLeftOf(monthNames[s.month - 1]),
                   style: ts(13, weight: FontWeight.w500, color: AppColors.heroMuted),
                 ),
               ),
@@ -159,7 +163,7 @@ class _HeroCard extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                 decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(999)),
                 child: Text(
-                  'J-${s.daysLeft}',
+                  l.daysLeftBadge('${s.daysLeft}'),
                   style: ts(12, weight: FontWeight.w600, color: Colors.white),
                 ),
               ),
@@ -176,12 +180,12 @@ class _HeroCard extends StatelessWidget {
             TextSpan(
               style: ts(14, color: AppColors.heroMuted),
               children: [
-                const TextSpan(text: 'soit environ '),
+                TextSpan(text: l.perDayBefore),
                 TextSpan(
-                  text: '${s.mask(fmt(s.perDay))} FCFA',
+                  text: s.maskMoney(s.perDay),
                   style: ts(14, weight: FontWeight.w700, color: Colors.white, tabular: true),
                 ),
-                const TextSpan(text: ' par jour'),
+                TextSpan(text: l.perDayAfter),
               ],
             ),
           ),
@@ -199,14 +203,14 @@ class _HeroCard extends StatelessWidget {
                         text: pct(s.consumption),
                         style: ts(12, weight: FontWeight.w700, color: Colors.white, tabular: true),
                       ),
-                      TextSpan(text: ' consommé · ${s.mask(fmt(s.expense))} FCFA'),
+                      TextSpan(text: l.consumed(s.maskMoney(s.expense))),
                     ],
                   ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
-              Text('Prévu ${s.mask(fmt(s.globalBudget))} FCFA', style: small),
+              Text(l.planned(s.maskMoney(s.globalBudget)), style: small),
             ],
           ),
         ],
@@ -222,6 +226,7 @@ class _NoBudgetHero extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l = context.l10n;
     return Container(
       padding: const EdgeInsets.fromLTRB(22, 22, 22, 20),
       decoration: BoxDecoration(color: AppColors.navy, borderRadius: BorderRadius.circular(28)),
@@ -229,18 +234,18 @@ class _NoBudgetHero extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Budget · ${monthNames[state.month - 1]}',
+            l.budgetOf(monthNames[state.month - 1]),
             style: ts(13, weight: FontWeight.w500, color: AppColors.heroMuted),
           ),
           const SizedBox(height: 14),
           Text(
-            'Aucun budget défini',
+            l.noBudget,
             style: ts(26, weight: FontWeight.w800, color: Colors.white, letterSpacing: -0.5),
           ),
           const SizedBox(height: 6),
-          Text('Fixez votre budget du mois pour savoir chaque jour ce qu’il vous reste à dépenser.', style: ts(14, color: AppColors.heroMuted, height: 1.4)),
+          Text(l.noBudgetBody, style: ts(14, color: AppColors.heroMuted, height: 1.4)),
           const SizedBox(height: 18),
-          PrimaryButton(label: 'Définir mon budget', icon: AppIcons.pencil, color: Colors.white, fg: AppColors.navy, onTap: () => Navigator.of(context).pushNamed(Routes.budgetEdit)),
+          PrimaryButton(label: l.setMyBudget, icon: AppIcons.pencil, color: Colors.white, fg: AppColors.navy, onTap: () => Navigator.of(context).pushNamed(Routes.budgetEdit)),
         ],
       ),
     );
@@ -261,7 +266,7 @@ class _FlowCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Semantics(
     button: true,
-    hint: type == TxType.income ? 'Ajouter un revenu' : 'Ajouter une dépense',
+    hint: type == TxType.income ? context.l10n.addIncomeHint : context.l10n.addExpenseHint,
     child: AppCard(
       onTap: () => Navigator.of(context).pushNamed(Routes.ajout, arguments: type),
       child: Column(
@@ -296,9 +301,10 @@ class _LatestOperations extends StatelessWidget {
     final s = state;
     final today = dayOnly(s.now);
     final yesterday = today.subtract(const Duration(days: 1));
+    final l = context.l10n;
     final groups = <(String, List<Transaction>)>[
-      ('Aujourd’hui', s.allTransactions.where((t) => dayOnly(t.date) == today).toList()),
-      ('Hier', s.allTransactions.where((t) => dayOnly(t.date) == yesterday).toList()),
+      (l.today, s.allTransactions.where((t) => dayOnly(t.date) == today).toList()),
+      (l.yesterday, s.allTransactions.where((t) => dayOnly(t.date) == yesterday).toList()),
     ];
     return AppCard(
       radius: 24,
@@ -311,13 +317,13 @@ class _LatestOperations extends StatelessWidget {
             child: Row(
               children: [
                 Expanded(
-                  child: Text('Dernières opérations', style: ts(17, weight: FontWeight.w700)),
+                  child: Text(l.latestTransactions, style: ts(17, weight: FontWeight.w700)),
                 ),
                 TextButton(
                   onPressed: () => Navigator.of(context).pushNamed(Routes.historique),
                   style: TextButton.styleFrom(foregroundColor: AppColors.teal, padding: EdgeInsets.zero, minimumSize: const Size(44, 36)),
                   child: Text(
-                    'Tout voir',
+                    l.seeAll,
                     style: ts(13, weight: FontWeight.w600, color: AppColors.teal),
                   ),
                 ),
@@ -336,7 +342,7 @@ class _LatestOperations extends StatelessWidget {
                     ),
                   ),
                   Text(
-                    s.mask(fcfaSigned(list.fold(0, (a, t) => a + t.signed))),
+                    s.maskMoney(list.fold(0, (a, t) => a + t.signed), signed: true),
                     style: ts(12, weight: FontWeight.w600, color: AppColors.muted, tabular: true),
                   ),
                 ],
@@ -345,7 +351,7 @@ class _LatestOperations extends StatelessWidget {
             if (list.isEmpty)
               Padding(
                 padding: const EdgeInsets.fromLTRB(4, 4, 4, 10),
-                child: Text('Aucune opération', style: ts(13, color: AppColors.muted)),
+                child: Text(l.noTransactions, style: ts(13, color: AppColors.muted)),
               ),
             for (final t in list) TransactionRow(t),
           ],
@@ -370,7 +376,7 @@ class TransactionRow extends StatelessWidget {
       icon: IconTile.category(c, size: compact ? 40 : 44, radius: compact ? 12 : 14, iconSize: compact ? 18 : 20),
       title: t.label,
       subtitle: sub,
-      amount: '${s.mask(fmtSigned(t.signed))} FCFA',
+      amount: s.maskMoney(t.signed, signed: true),
       amountColor: t.isExpense ? AppColors.ink : AppColors.positive,
       pending: compact && t.pendingSync,
       compact: compact,

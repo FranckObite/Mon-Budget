@@ -7,6 +7,7 @@ import '../app/icons.dart';
 import '../app/router.dart';
 import '../app/theme.dart';
 import '../data/app_state.dart';
+import '../l10n/l10n.dart';
 import '../widgets/common.dart';
 
 const _sliceColors = [AppColors.navy, AppColors.ok, AppColors.warn70, Color(0xFF5D7CA6), AppColors.chartIdle];
@@ -25,6 +26,7 @@ class _StatsScreenState extends State<StatsScreen> {
   @override
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
+    final l = context.l10n;
     final d = s.stats(_period);
     final solde = d.income - d.expense;
     final maxFlow = math.max(1, math.max(d.income, d.expense));
@@ -32,11 +34,11 @@ class _StatsScreenState extends State<StatsScreen> {
     return PageScroll(
       children: [
         PageTitle(
-          'Statistiques',
-          action: SquareIconButton(icon: AppIcons.download, label: 'Exporter et archives', onTap: () => Navigator.of(context).pushNamed(Routes.export)),
+          l.statistics,
+          action: SquareIconButton(icon: AppIcons.download, label: l.exportAndArchives, onTap: () => Navigator.of(context).pushNamed(Routes.export)),
         ),
         Segmented<StatsPeriod>(
-          items: const [(StatsPeriod.week, 'Semaine'), (StatsPeriod.month, 'Mois'), (StatsPeriod.year, 'Année')],
+          items: [(StatsPeriod.week, l.periodWeek), (StatsPeriod.month, l.periodMonth), (StatsPeriod.year, l.periodYear)],
           value: _period,
           bg: AppColors.segmentBg,
           onChanged: (p) => setState(() => _period = p),
@@ -87,11 +89,11 @@ class _StatsScreenState extends State<StatsScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Revenus vs dépenses', style: ts(16, weight: FontWeight.w700)),
+              Text(l.incomeVsExpenses, style: ts(16, weight: FontWeight.w700)),
               const SizedBox(height: 14),
-              _FlowBar(label: 'Revenus', value: '${s.mask(fmtSigned(d.income))} FCFA', color: AppColors.positive, fill: AppColors.ok, ratio: d.income / maxFlow),
+              _FlowBar(label: l.homeIncome, value: s.maskMoney(d.income, signed: true), color: AppColors.positive, fill: AppColors.ok, ratio: d.income / maxFlow),
               const SizedBox(height: 10),
-              _FlowBar(label: 'Dépenses', value: '${s.mask(fmtSigned(-d.expense))} FCFA', color: AppColors.negative, fill: AppColors.over, ratio: d.expense / maxFlow),
+              _FlowBar(label: l.homeExpenses, value: s.maskMoney(-d.expense, signed: true), color: AppColors.negative, fill: AppColors.over, ratio: d.expense / maxFlow),
               const Padding(
                 padding: EdgeInsets.symmetric(vertical: 12),
                 child: Divider(height: 1, color: AppColors.hairline),
@@ -100,12 +102,12 @@ class _StatsScreenState extends State<StatsScreen> {
                 children: [
                   Expanded(
                     child: Text(
-                      'Solde de la période',
+                      l.periodBalance,
                       style: ts(13, weight: FontWeight.w600, color: AppColors.muted),
                     ),
                   ),
                   Text(
-                    '${s.mask(fmtSigned(solde))} FCFA',
+                    s.maskMoney(solde, signed: true),
                     style: ts(17, weight: FontWeight.w800, color: solde < 0 ? AppColors.negative : AppColors.positive, tabular: true),
                   ),
                 ],
@@ -119,10 +121,10 @@ class _StatsScreenState extends State<StatsScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Répartition par catégorie', style: ts(16, weight: FontWeight.w700)),
+              Text(l.byCategory, style: ts(16, weight: FontWeight.w700)),
               const SizedBox(height: 14),
               if (d.slices.isEmpty)
-                Text('Aucune dépense sur la période.', style: ts(13, color: AppColors.muted))
+                Text(l.noExpenseInPeriod, style: ts(13, color: AppColors.muted))
               else
                 Row(
                   children: [
@@ -174,13 +176,13 @@ class _StatsScreenState extends State<StatsScreen> {
               Row(
                 children: [
                   Expanded(
-                    child: Text('Dépassements de budget', style: ts(16, weight: FontWeight.w700)),
+                    child: Text(l.budgetOverruns, style: ts(16, weight: FontWeight.w700)),
                   ),
                   TextButton(
                     onPressed: () => openTarget(context, Routes.budgets),
                     style: TextButton.styleFrom(padding: EdgeInsets.zero, minimumSize: const Size(44, 36)),
                     child: Text(
-                      'Budgets',
+                      l.navBudgets,
                       style: ts(13, weight: FontWeight.w600, color: AppColors.teal),
                     ),
                   ),
@@ -190,7 +192,7 @@ class _StatsScreenState extends State<StatsScreen> {
               if (d.overs.isEmpty)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 10),
-                  child: Text('Aucun budget en alerte, bravo !', style: ts(13, color: AppColors.muted)),
+                  child: Text(l.noBudgetAlert, style: ts(13, color: AppColors.muted)),
                 ),
               for (final o in d.overs)
                 Container(
@@ -229,8 +231,8 @@ class _StatsScreenState extends State<StatsScreen> {
         InsightCard(d.insight),
         LinkCard(
           icon: const IconTile(icon: AppIcons.history, bg: Color(0xFFE4EAF5), fg: AppColors.navy, size: 40, radius: 12),
-          title: 'Historique financier',
-          subtitle: 'Toutes les opérations, mois par mois',
+          title: l.financialHistory,
+          subtitle: l.financialHistorySub,
           onTap: () => Navigator.of(context).pushNamed(Routes.historique),
         ),
       ],
@@ -247,7 +249,7 @@ class _BarChart extends StatelessWidget {
   Widget build(BuildContext context) {
     final max = bars.fold(1, (a, b) => math.max(a, b.value));
     return Semantics(
-      label: bars.map((b) => '${b.label} ${fcfa(b.value)}').join(', '),
+      label: bars.map((b) => '${b.label} ${money(b.value)}').join(', '),
       child: SizedBox(
         height: 150,
         child: Row(

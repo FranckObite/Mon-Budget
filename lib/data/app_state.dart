@@ -2,7 +2,9 @@ import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart';
 
+import '../app/currency.dart';
 import '../app/format.dart';
+import '../l10n/l10n.dart';
 import 'auth_service.dart';
 import 'catalog.dart';
 import 'demo_data.dart';
@@ -132,13 +134,20 @@ class AppState extends ChangeNotifier implements RemoteListener {
       auth = null,
       account = const Account(uid: 'demo', name: 'Franck', email: 'franck@exemple.ci'),
       _txs = DemoData.novemberTransactions(),
-      _plans = {MonthPlan.key(2026, 11): const MonthPlan(global: 450000, caps: DemoData.defaultCaps)},
+      _plans = {MonthPlan.key(2026, 11): const MonthPlan(global: 450000 * DemoData.u, caps: DemoData.defaultCaps)},
       _goals = DemoData.goals(),
       _custom = [],
       lastSync = DemoData.now.subtract(const Duration(minutes: 2)),
-      appLock = true;
+      appLock = true,
+      _currency = Currencies.xof,
+      _language = 'fr' {
+    _applyFormat();
+  }
 
-  AppState.live({required this.auth}) : isDemo = false, _txs = [], _plans = {}, _goals = [], _custom = [];
+  /// [language]: the language chosen in the profile, if any (kept on the device).
+  AppState.live({required this.auth, this._language}) : isDemo = false, _txs = [], _plans = {}, _goals = [], _custom = [] {
+    _applyFormat();
+  }
 
   /// True on the mockups' dataset with its fixed clock.
   final bool isDemo;
@@ -199,6 +208,7 @@ class AppState extends ChangeNotifier implements RemoteListener {
     _goals.clear();
     _custom.clear();
     _settingsLoaded = false;
+    _currency = null;
     hideAmounts = false;
     dailyReminder = true;
     monthEndReport = true;
@@ -217,7 +227,61 @@ class AppState extends ChangeNotifier implements RemoteListener {
   @override
   void notifyListeners() {
     _archiveCache = null;
+    _applyFormat();
     super.notifyListeners();
+  }
+
+  void _applyFormat() {
+    AppFormat.lang = language;
+    AppFormat.currency = currency;
+  }
+
+  // ---- Language & currency -----------------------------------------------
+  String? _language;
+  Currency? _currency;
+
+  /// Interface language: the one chosen in the profile, else the device's if
+  /// offered, else English.
+  String get language => _language ?? deviceLanguage;
+
+  /// True when the language follows the device (no explicit choice).
+  bool get languageFromDevice => _language == null;
+
+  static String get deviceLanguage {
+    for (final l in WidgetsBinding.instance.platformDispatcher.locales) {
+      if (appLanguages.contains(l.languageCode)) return l.languageCode;
+    }
+    return 'en';
+  }
+
+  Locale get locale => Locale(language);
+
+  /// [code] null follows the device again. Saved on the device by the caller.
+  void setLanguage(String? code) => _set(() => _language = code);
+
+  /// The account's currency. Accounts created before currencies existed hold
+  /// FCFA amounts; a new one gets the currency of the device's country.
+  Currency get currency => _currency ?? (_txs.isNotEmpty || _plans.isNotEmpty || _goals.isNotEmpty ? Currencies.xof : deviceCurrency);
+
+  bool get currencyChosen => _currency != null;
+
+  static Currency get deviceCurrency {
+    for (final l in WidgetsBinding.instance.platformDispatcher.locales) {
+      final c = Currencies.forCountry(l.countryCode);
+      if (c != null) return c;
+    }
+    return deviceLanguage == 'fr' ? Currencies.xof : Currencies.usd;
+  }
+
+  /// Amounts are not converted: only the way they are written changes.
+  void setCurrency(Currency c) => _setPref(() => _currency = c);
+
+  /// Saves the currency in use the first time the account records something,
+  /// so it no longer depends on the device.
+  void _pinCurrency() {
+    if (_currency != null) return;
+    _currency = currency;
+    _remote?.putSettings(_settings);
   }
 
   @override
@@ -264,6 +328,7 @@ class AppState extends ChangeNotifier implements RemoteListener {
       hideOnStart = b('hideOnStart', hideOnStart);
       repeatBudget = b('repeatBudget', repeatBudget);
       savingTipDismissed = b('savingTipDismissed', savingTipDismissed);
+      _currency = Currencies.byCode(m['currency'] as String?) ?? _currency;
       if (m['thresholds'] is List) {
         thresholds
           ..clear()
@@ -284,6 +349,7 @@ class AppState extends ChangeNotifier implements RemoteListener {
     'repeatBudget': repeatBudget,
     'savingTipDismissed': savingTipDismissed,
     'thresholds': thresholds.toList()..sort(),
+    if (_currency != null) 'currency': _currency!.code,
   };
 
   // ---- Preferences -------------------------------------------------------
@@ -326,6 +392,9 @@ class AppState extends ChangeNotifier implements RemoteListener {
   /// Masks an amount string when the eye toggle is on.
   String mask(String s) => hideAmounts ? '••••' : s;
 
+  /// [money] / [moneySigned], masked (but keeping the currency) when the eye toggle is on.
+  String maskMoney(int v, {bool signed = false}) => hideAmounts ? withUnit('••••') : (signed ? moneySigned(v) : money(v));
+
   // ---- Categories --------------------------------------------------------
   // Base catalog + the account's personal categories. Personal ones are listed
   // before the catch-all « Autres dépenses / Autres recettes ».
@@ -358,12 +427,13 @@ class AppState extends ChangeNotifier implements RemoteListener {
   /// itself and doesn't count against the limit).
   String? categoryNameProblem(String name, TxType type, {String? renaming}) {
     final n = name.trim().toLowerCase();
-    if (n.isEmpty) return 'Donnez un nom à la catégorie.';
-    if (n.length > 24) return 'Nom trop long : 24 caractères au maximum.';
+    final l = tr;
+    if (n.isEmpty) return l.errCategoryNameEmpty;
+    if (n.length > 24) return l.errCategoryNameLong;
     final base = type == TxType.expense ? Catalog.expenseCategories : Catalog.incomeCategories;
     final taken = [...base, ..._custom.where((c) => c.type == type && !c.archived && c.id != renaming)].any((c) => c.name.toLowerCase() == n || c.shortLabel.toLowerCase() == n);
-    if (taken) return 'Cette catégorie existe déjà.';
-    if (renaming == null && activeCustomCount >= Catalog.maxCustomCategories) return 'Vous avez atteint ${Catalog.maxCustomCategories} catégories personnelles. Archivez-en une d’abord.';
+    if (taken) return l.errCategoryExists;
+    if (renaming == null && activeCustomCount >= Catalog.maxCustomCategories) return l.errCategoryLimit(Catalog.maxCustomCategories);
     return null;
   }
 
@@ -439,6 +509,7 @@ class AppState extends ChangeNotifier implements RemoteListener {
       note: note.trim(),
       pendingSync: true,
     );
+    _pinCurrency();
     _txs.add(t);
     _notificationsRead = false;
     notifyListeners();
@@ -484,7 +555,8 @@ class AppState extends ChangeNotifier implements RemoteListener {
   double get consumption => globalBudget == 0 ? 0 : expense / globalBudget;
   int get daysLeft => daysInMonth(year, month) - now.day;
   double get monthElapsed => now.day / daysInMonth(year, month);
-  int get perDay => daysLeft <= 0 ? math.max(0, budgetLeft) : (math.max(0, budgetLeft) / daysLeft / 100).round() * 100;
+  /// What can still be spent per day, rounded (100 FCFA, 1 €).
+  int get perDay => daysLeft <= 0 ? math.max(0, budgetLeft) : Money.round(math.max(0, budgetLeft) / daysLeft, math.max(Money.pivot(0.1), Money.fromMajor(1)));
 
   int spentIn(String categoryId, [int? y, int? m]) => monthTransactions(y, m).where((t) => t.isExpense && t.categoryId == categoryId).fold(0, (a, t) => a + t.amount);
 
@@ -509,6 +581,7 @@ class AppState extends ChangeNotifier implements RemoteListener {
   void saveBudget({required int global, required Map<String, int> caps, required bool repeat}) {
     final key = MonthPlan.key(year, month);
     final plan = MonthPlan(global: global, caps: Map.of(caps));
+    _pinCurrency();
     _plans[key] = plan;
     repeatBudget = repeat;
     notifyListeners();
@@ -558,6 +631,7 @@ class AppState extends ChangeNotifier implements RemoteListener {
 
   void addGoal({required String name, required int target, required String style, int? monthly, DateTime? deadline}) {
     final g = SavingsGoal(id: _newId(), name: name.trim(), target: target, saved: 0, style: style, monthly: monthly, deadline: deadline);
+    _pinCurrency();
     _goals.add(g);
     notifyListeners();
     _remote?.putGoal(g);
@@ -565,7 +639,7 @@ class AppState extends ChangeNotifier implements RemoteListener {
 
   void contribute(SavingsGoal goal, int amount) {
     goal.saved += amount;
-    final t = Transaction(id: _newId(), label: 'Versement · ${goal.name}', categoryId: 'epargne', amount: amount, type: TxType.expense, date: now, pendingSync: true);
+    final t = Transaction(id: _newId(), label: tr.goalDepositLabel(goal.name), categoryId: 'epargne', amount: amount, type: TxType.expense, date: now, pendingSync: true);
     _txs.add(t);
     notifyListeners();
     _remote?.contribute(goal, amount, t);
@@ -574,88 +648,71 @@ class AppState extends ChangeNotifier implements RemoteListener {
   // ---- Notifications (spec 3.6) -----------------------------------------
   List<AppNotification> get notifications => isDemo ? _demoNotifications() : _liveNotifications();
 
+  AppNotification _thresholdNotification(CategoryBudget b, int threshold, {required String time, required String group, required bool unread}) {
+    final l = tr;
+    final name = b.category.name;
+    return switch (threshold) {
+      100 => AppNotification(
+        title: l.notifOverTitle(name),
+        body: l.notifOverBody(money(b.spent), money(b.cap), money(-b.left)),
+        time: time,
+        level: AlertLevel.over,
+        group: group,
+        unread: unread,
+        target: '/budgets',
+      ),
+      90 => AppNotification(title: l.notif90Title(name), body: l.notifLeftBody(money(b.left), daysLeft), time: time, level: AlertLevel.warn90, group: group, unread: unread, target: '/budgets'),
+      _ => AppNotification(
+        title: l.notif70Title(name),
+        body: l.notifLeftPerDayBody(money(b.left), daysLeft, money(Money.round(b.left / math.max(1, daysLeft), Money.pivot(0.01)))),
+        time: time,
+        level: AlertLevel.warn70,
+        group: group,
+        unread: unread,
+        target: '/budgets',
+      ),
+    };
+  }
+
+  AppNotification _reminder({required String group, required bool unread}) =>
+      AppNotification(title: tr.notifReminderTitle, body: tr.notifReminderBody, time: '20:00', level: AlertLevel.reminder, group: group, unread: unread, target: '/ajout');
+
+  AppNotification _report(ArchivedMonth a, {required String group}) => AppNotification(
+    title: tr.notifReportTitle(ofMonth(a.month)),
+    body: tr.notifReportBody(moneySigned(a.balance), a.respectedCount, a.cappedCount),
+    time: '08:00',
+    level: AlertLevel.report,
+    group: group,
+    unread: false,
+    target: '/bilan',
+  );
+
   List<AppNotification> _demoNotifications() {
     final list = <AppNotification>[];
     for (final b in watched) {
-      final name = b.category.name;
-      final daysTxt = '$daysLeft jours';
       switch (b.level) {
         case BudgetLevel.over when thresholds.contains(100):
-          list.add(
-            AppNotification(
-              title: '$name : budget dépassé (100 %)',
-              body: '${fmt(b.spent)} / ${fmt(b.cap)} FCFA · dépassement de ${fcfa(-b.left)}',
-              time: '20:12',
-              level: AlertLevel.over,
-              group: 'Aujourd’hui',
-              unread: !_notificationsRead,
-              target: '/budgets',
-            ),
-          );
+          list.add(_thresholdNotification(b, 100, time: '20:12', group: tr.today, unread: !_notificationsRead));
         case BudgetLevel.warn90 when thresholds.contains(90):
-          list.add(
-            AppNotification(
-              title: '$name : 90 % atteint',
-              body: 'Il reste ${fcfa(b.left)} pour $daysTxt',
-              time: '09:40',
-              level: AlertLevel.warn90,
-              group: 'Aujourd’hui',
-              unread: !_notificationsRead,
-              target: '/budgets',
-            ),
-          );
+          list.add(_thresholdNotification(b, 90, time: '09:40', group: tr.today, unread: !_notificationsRead));
         case BudgetLevel.warn70 when thresholds.contains(70):
-          list.add(
-            AppNotification(
-              title: '$name : 70 % atteint',
-              body: 'Il reste ${fcfa(b.left)} pour $daysTxt, soit ${fcfa((b.left / math.max(1, daysLeft) / 10).round() * 10)}/jour',
-              time: '12:05',
-              level: AlertLevel.warn70,
-              group: 'Hier',
-              unread: false,
-              target: '/budgets',
-            ),
-          );
+          list.add(_thresholdNotification(b, 70, time: '12:05', group: tr.yesterday, unread: false));
         default:
           break;
       }
     }
-    if (dailyReminder) {
-      list.add(
-        AppNotification(
-          title: 'Rappel : vos opérations du jour',
-          body: 'Avez-vous noté vos dépenses ? Cela prend 10 secondes.',
-          time: '20:00',
-          level: AlertLevel.reminder,
-          group: 'Hier',
-          unread: !_notificationsRead,
-          target: '/ajout',
-        ),
-      );
-    }
+    if (dailyReminder) list.add(_reminder(group: tr.yesterday, unread: !_notificationsRead));
     final a = lastClosedMonth;
-    if (monthEndReport && a != null) {
-      list.add(
-        AppNotification(
-          title: 'Votre bilan ${_ofMonth(a.month)} est prêt',
-          body: 'Solde du mois ${fcfaSigned(a.balance)} · ${a.respectedCount} budgets sur ${a.cappedCount} respectés',
-          time: '08:00',
-          level: AlertLevel.report,
-          group: '${dayNames[DateTime(year, month, 1).weekday - 1]} 1er ${monthNames[month - 1]}',
-          unread: false,
-          target: '/bilan',
-        ),
-      );
-    }
+    if (monthEndReport && a != null) list.add(_report(a, group: dayLong(DateTime(year, month, 1))));
     return list;
   }
 
   String _groupLabel(DateTime d) {
     final day = dayOnly(d);
     final today = dayOnly(now);
-    if (day == today) return 'Aujourd’hui';
-    if (day == today.subtract(const Duration(days: 1))) return 'Hier';
-    return '${dayNames[d.weekday - 1]} ${d.day == 1 ? '1er' : d.day} ${monthNames[d.month - 1]}';
+    if (day == today) return tr.today;
+    if (day == today.subtract(const Duration(days: 1))) return tr.yesterday;
+    return dayLong(d);
   }
 
   /// Alerts dated from the operation that crossed each threshold.
@@ -673,82 +730,23 @@ class AppState extends ChangeNotifier implements RemoteListener {
       final last = monthTransactions().where((t) => t.isExpense && t.categoryId == b.category.id).firstOrNull;
       final at = last?.date ?? now;
       final unread = !_notificationsRead && !dayOnly(at).isBefore(today.subtract(const Duration(days: 1)));
-      final name = b.category.name;
-      final n = switch (threshold) {
-        100 => AppNotification(
-          title: '$name : budget dépassé (100 %)',
-          body: '${fmt(b.spent)} / ${fmt(b.cap)} FCFA · dépassement de ${fcfa(-b.left)}',
-          time: hhmm(at),
-          level: AlertLevel.over,
-          group: _groupLabel(at),
-          unread: unread,
-          target: '/budgets',
-        ),
-        90 => AppNotification(
-          title: '$name : 90 % atteint',
-          body: 'Il reste ${fcfa(b.left)} pour $daysLeft jours',
-          time: hhmm(at),
-          level: AlertLevel.warn90,
-          group: _groupLabel(at),
-          unread: unread,
-          target: '/budgets',
-        ),
-        _ => AppNotification(
-          title: '$name : 70 % atteint',
-          body: 'Il reste ${fcfa(b.left)} pour $daysLeft jours, soit ${fcfa((b.left / math.max(1, daysLeft) / 10).round() * 10)}/jour',
-          time: hhmm(at),
-          level: AlertLevel.warn70,
-          group: _groupLabel(at),
-          unread: unread,
-          target: '/budgets',
-        ),
-      };
-      items.add((at, n));
+      items.add((at, _thresholdNotification(b, threshold, time: hhmm(at), group: _groupLabel(at), unread: unread)));
     }
     if (dailyReminder) {
       final at = DateTime(now.year, now.month, now.day, 20).isAfter(now) ? DateTime(now.year, now.month, now.day - 1, 20) : DateTime(now.year, now.month, now.day, 20);
-      items.add((
-        at,
-        AppNotification(
-          title: 'Rappel : vos opérations du jour',
-          body: 'Avez-vous noté vos dépenses ? Cela prend 10 secondes.',
-          time: '20:00',
-          level: AlertLevel.reminder,
-          group: _groupLabel(at),
-          unread: false,
-          target: '/ajout',
-        ),
-      ));
+      items.add((at, _reminder(group: _groupLabel(at), unread: false)));
     }
     final a = lastClosedMonth;
     final previous = DateTime(year, month - 1);
     if (monthEndReport && a != null && a.year == previous.year && a.month == previous.month) {
       final at = DateTime(year, month, 1, 8);
-      items.add((
-        at,
-        AppNotification(
-          title: 'Votre bilan ${_ofMonth(a.month)} est prêt',
-          body: 'Solde du mois ${fcfaSigned(a.balance)} · ${a.respectedCount} budgets sur ${a.cappedCount} respectés',
-          time: '08:00',
-          level: AlertLevel.report,
-          group: _groupLabel(at),
-          unread: false,
-          target: '/bilan',
-        ),
-      ));
+      items.add((at, _report(a, group: _groupLabel(at))));
     }
     items.sort((x, y) => y.$1.compareTo(x.$1));
     return [for (final i in items) i.$2];
   }
 
   int get unreadCount => notifications.where((n) => n.unread).length;
-
-  static String _ofMonth(int m) {
-    final name = monthNames[m - 1];
-    return (name.startsWith('a') || name.startsWith('o')) ? 'd’$name' : 'de $name';
-  }
-
-  String ofMonth(int m) => _ofMonth(m);
 
   // ---- Statistics (spec 3.5) ---------------------------------------------
   StatsData stats(StatsPeriod p) => switch (p) {
@@ -763,23 +761,22 @@ class AppState extends ChangeNotifier implements RemoteListener {
     final sorted = byCat.entries.where((e) => e.value > 0).toList()..sort((a, b) => b.value.compareTo(a.value));
     final top = sorted.take(4).toList();
     final rest = sorted.skip(4).fold(0, (a, e) => a + e.value);
-    return [for (final e in top) Slice(_shortName(e.key), e.value / total), if (rest > 0) Slice('Autres', rest / total)];
+    return [for (final e in top) Slice(_shortName(e.key), e.value / total), if (rest > 0) Slice(tr.sliceOther, rest / total)];
   }
 
   String _shortName(String id) => switch (id) {
-    'logement' => 'Logement',
-    'comm' => 'Communication',
-    'autre' => 'Autres dépenses',
+    'logement' => category(id).shortLabel,
+    'comm' => tr.catCommChart,
     _ => category(id).name,
   };
 
   String _delta(int current, int reference, String suffix) {
     if (reference == 0) return '—';
     final d = ((current - reference) / reference * 100).round();
-    return '${d >= 0 ? '+' : minus}${d.abs()} % $suffix';
+    return '${d >= 0 ? '+' : minus}${percent(d.abs())} $suffix';
   }
 
-  List<OverItem> _currentOvers() => [for (final b in watched) OverItem(b.category.name, b.level == BudgetLevel.over ? 'Dépassé de ${fcfa(-b.left)}' : 'Reste ${fcfa(b.left)}', pct(b.ratio), b.level)];
+  List<OverItem> _currentOvers() => [for (final b in watched) OverItem(b.category.name, b.level == BudgetLevel.over ? tr.overBy(money(-b.left)) : tr.leftAmount(money(b.left)), pct(b.ratio), b.level)];
 
   StatsData _weekStats() {
     final today = dayOnly(now);
@@ -795,26 +792,28 @@ class AppState extends ChangeNotifier implements RemoteListener {
     final total = exp.fold(0, (a, t) => a + t.amount);
     final weekend = perDay.entries.where((e) => e.key.weekday >= 6).fold(0, (a, e) => a + e.value);
     final first = days.first;
-    final caption = first.month == today.month
-        ? 'Dépenses du ${first.day} au ${today.day} ${monthNames[today.month - 1]}'
-        : 'Dépenses du ${first.day} ${monthAbbr[first.month - 1]} au ${today.day} ${monthAbbr[today.month - 1]}';
+    final String caption;
+    if (first.month != today.month) {
+      caption = tr.statsWeekCaption(dayMonth(first), dayMonth(today));
+    } else if (AppFormat.fr) {
+      caption = tr.statsWeekCaption('${first.day}', '${today.day} ${monthNames[today.month - 1]}');
+    } else {
+      caption = tr.statsWeekCaption(dayMonth(first), '${today.day}');
+    }
     final prevWeek = isDemo ? DemoData.previousWeekSpent : _expenseBetween(first.subtract(const Duration(days: 7)), first);
     final topCat = byCat.entries.isEmpty ? null : (byCat.entries.toList()..sort((a, b) => b.value.compareTo(a.value))).first;
     return StatsData(
       caption: caption,
       total: total,
-      delta: _delta(total, prevWeek, 'vs sem. préc.'),
+      delta: _delta(total, prevWeek, tr.deltaVsPrevWeek),
       deltaUp: total > prevWeek,
-      chartNote: 'Évolution quotidienne des dépenses',
+      chartNote: tr.statsWeekChart,
       bars: [for (final d in days) ChartBar(dayShort[d.weekday - 1], perDay[d]!)],
       income: inc,
       expense: total,
       slices: _slices(byCat),
       overs: _currentOvers(),
-      insight: total == 0
-          ? 'Aucune dépense cette semaine.'
-          : 'Le week-end concentre ${(weekend / total * 100).round()} % de vos dépenses de la semaine. '
-                '${topCat == null ? '' : '${_shortName(topCat.key)} est votre premier poste (${fcfa(topCat.value)}).'}',
+      insight: total == 0 ? tr.statsWeekNone : tr.statsWeekWeekend(pct(weekend / total)) + (topCat == null ? '' : tr.statsTopItem(_shortName(topCat.key), money(topCat.value))),
     );
   }
 
@@ -842,14 +841,14 @@ class AppState extends ChangeNotifier implements RemoteListener {
     final over = watched.where((b) => b.level == BudgetLevel.over).toList();
     final transport = spentIn('transport');
     final transportDelta = lastMonthTransport == 0 ? 0 : ((1 - transport / lastMonthTransport) * 100).round();
-    final first = over.isEmpty ? 'Tous vos budgets sont respectés à ce jour.' : '${over.first.category.name} dépasse déjà son budget de ${fcfa(-over.first.left)}.';
-    final second = transportDelta > 0 ? ' Bonne nouvelle : Transport est $transportDelta % en dessous ${_ofMonth(DateTime(year, month - 1).month)} à la même date.' : '';
+    final first = over.isEmpty ? tr.statsMonthAllOk : tr.statsMonthOver(over.first.category.name, money(-over.first.left));
+    final second = transportDelta > 0 ? tr.statsMonthTransportGood(category('transport').name, percent(transportDelta), ofMonth(DateTime(year, month - 1).month)) : '';
     return StatsData(
-      caption: 'Dépenses ${_ofMonth(month)} (en cours)',
+      caption: tr.statsMonthCaption(ofMonth(month)),
       total: expense,
-      delta: _delta(expense, lastMonthSameDate, 'vs le ${now.day} ${monthAbbr[DateTime(year, month - 1).month - 1]}'),
+      delta: _delta(expense, lastMonthSameDate, tr.deltaVsDate(dayMonth(DateTime(prevStart.year, prevStart.month, math.min(now.day, daysInMonth(prevStart.year, prevStart.month)))))),
       deltaUp: expense > lastMonthSameDate,
-      chartNote: 'Évolution mensuelle des dépenses',
+      chartNote: tr.statsMonthChart,
       bars: bars,
       income: income,
       expense: expense,
@@ -903,27 +902,25 @@ class AppState extends ChangeNotifier implements RemoteListener {
     final overs = (overCount.entries.toList()..sort((a, b) => b.value.length.compareTo(a.value.length)))
         .map(
           (e) =>
-              OverItem(category(e.key).name, 'Dépassé en ${e.value.map((m) => monthNames[m - 1]).join(', ')}', '${e.value.length} mois', e.value.length >= 2 ? BudgetLevel.over : BudgetLevel.warn90),
+              OverItem(category(e.key).name, tr.statsOverIn(e.value.map((m) => monthNames[m - 1]).join(', ')), tr.monthsCount(e.value.length), e.value.length >= 2 ? BudgetLevel.over : BudgetLevel.warn90),
         )
         .toList();
     final String insight;
     if (total == 0) {
-      insight = 'Aucune dépense enregistrée cette année pour l’instant.';
+      insight = tr.statsYearNone;
     } else if (yearArchives.isEmpty) {
-      insight = 'Premier mois de suivi : le bilan annuel s’enrichira à chaque mois clôturé.';
+      insight = tr.statsYearFirst;
     } else {
       final peak = yearArchives.reduce((a, b) => a.spent >= b.spent ? a : b);
-      insight =
-          'Votre mois le plus dépensier a été ${monthNames[peak.month - 1]} (${fcfa(peak.spent)}). '
-          'Un objectif d’épargne dédié lisserait ce pic l’an prochain.';
+      insight = tr.statsYearPeak(monthNames[peak.month - 1], money(peak.spent));
     }
     return StatsData(
-      caption: 'Dépenses $year (à date)',
+      caption: tr.statsYearCaption('$year'),
       total: total,
-      delta: _delta(total, lastYear, 'vs ${year - 1}'),
+      delta: _delta(total, lastYear, tr.deltaVsYear('${year - 1}')),
       deltaUp: total > lastYear,
-      chartNote: 'Évolution par trimestre',
-      bars: [for (var i = 0; i < quarters.length; i++) ChartBar('T${i + 1}', quarters[i])],
+      chartNote: tr.statsYearChart,
+      bars: [for (var i = 0; i < quarters.length; i++) ChartBar(tr.quarterShort('${i + 1}'), quarters[i])],
       income: inc,
       expense: total,
       slices: _slices(byCat),
@@ -933,18 +930,23 @@ class AppState extends ChangeNotifier implements RemoteListener {
   }
 
   // ---- Export (spec 3.7) -------------------------------------------------
+  // Amounts in currency units with a dot ("12500", "12.5"), the same in every language.
+  String get _code => currency.code.toLowerCase();
+  static String _csvAmount(int v) => Money.toMajor(v).toString();
+
   String transactionsCsv() {
-    final b = StringBuffer('date;heure;type;categorie;libelle;montant_fcfa;note\n');
+    final l = tr;
+    final b = StringBuffer('${l.csvTxHeader(_code)}\n');
     for (final t in monthTransactions().reversed) {
       final d = t.date;
       b.writeln(
         [
           '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}',
           t.hasTime ? hhmm(d) : '',
-          t.isExpense ? 'depense' : 'revenu',
+          t.isExpense ? l.csvExpense : l.csvIncome,
           category(t.categoryId).name,
           t.label.replaceAll(';', ','),
-          t.signed,
+          _csvAmount(t.signed),
           t.note.replaceAll(';', ','),
         ].join(';'),
       );
@@ -953,23 +955,24 @@ class AppState extends ChangeNotifier implements RemoteListener {
   }
 
   String budgetCsv() {
-    final b = StringBuffer('categorie;prevu_fcfa;realise_fcfa;ecart_fcfa;taux\n');
+    final b = StringBuffer('${tr.csvBudgetHeader(_code)}\n');
     for (final x in budgets) {
-      b.writeln('${x.category.name};${x.cap};${x.spent};${x.left};${(x.ratio * 100).round()}%');
+      b.writeln('${x.category.name};${_csvAmount(x.cap)};${_csvAmount(x.spent)};${_csvAmount(x.left)};${(x.ratio * 100).round()}%');
     }
-    b.writeln('Total;$globalBudget;$expense;$budgetLeft;${(consumption * 100).round()}%');
+    b.writeln('${tr.csvTotal};${_csvAmount(globalBudget)};${_csvAmount(expense)};${_csvAmount(budgetLeft)};${(consumption * 100).round()}%');
     return b.toString();
   }
 
   String statsCsv() {
+    final l = tr;
     final s = stats(StatsPeriod.month);
-    final b = StringBuffer('indicateur;valeur\n')
-      ..writeln('revenus_fcfa;$income')
-      ..writeln('depenses_fcfa;$expense')
-      ..writeln('solde_fcfa;$balance')
-      ..writeln('taux_consommation;${(consumption * 100).round()}%');
+    final b = StringBuffer('${l.csvStatsHeader}\n')
+      ..writeln('${l.csvStatsIncome(_code)};${_csvAmount(income)}')
+      ..writeln('${l.csvStatsExpense(_code)};${_csvAmount(expense)}')
+      ..writeln('${l.csvStatsBalance(_code)};${_csvAmount(balance)}')
+      ..writeln('${l.csvStatsConsumption};${(consumption * 100).round()}%');
     for (final sl in s.slices) {
-      b.writeln('part_${sl.name};${(sl.ratio * 100).round()}%');
+      b.writeln('${l.csvStatsShare(sl.name)};${(sl.ratio * 100).round()}%');
     }
     return b.toString();
   }

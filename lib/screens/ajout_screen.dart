@@ -5,6 +5,7 @@ import '../app/icons.dart';
 import '../app/theme.dart';
 import '../data/app_state.dart';
 import '../data/models.dart';
+import '../l10n/l10n.dart';
 import '../widgets/category_sheet.dart';
 import '../widgets/common.dart';
 
@@ -36,19 +37,36 @@ class _AjoutScreenState extends State<AjoutScreen> {
   }
 
   bool get _isExpense => _type == TxType.expense;
-  int get _value => int.tryParse(_amount) ?? 0;
 
+  /// Typed amount in currency units, with '.' as decimal point ("12.5").
+  int get _value => _amount.isEmpty ? 0 : Money.fromMajor(double.parse(_amount.endsWith('.') ? '${_amount}0' : _amount));
+
+  /// The typed amount as written: grouped thousands, and the decimals typed so far.
+  String get _display {
+    final parts = _amount.split('.');
+    final whole = fmt(Money.fromMajor(int.tryParse(parts.first) ?? 0));
+    return parts.length == 1 ? whole : '$whole$decimalSeparator${parts[1]}';
+  }
+
+  /// Keypad: digits, 'back', and '000' (currencies without decimals) or
+  /// 'dec' (decimal point, limited to the currency's decimals).
   void _press(String k) {
     setState(() {
       var a = _amount;
+      final dot = a.indexOf('.');
       if (k == 'back') {
         a = a.isEmpty ? a : a.substring(0, a.length - 1);
+        if (a == '0') a = '';
       } else if (k == '000') {
         if (a.isNotEmpty) a += '000';
+      } else if (k == 'dec') {
+        if (dot < 0) a = a.isEmpty ? '0.' : '$a.';
+      } else if (dot >= 0) {
+        if (a.length - dot - 1 < AppFormat.currency.decimals) a += k;
       } else if (!(a.isEmpty && k == '0')) {
         a += k;
       }
-      if (a.length <= 9) _amount = a;
+      if (a.split('.').first.length <= 9) _amount = a;
     });
   }
 
@@ -63,9 +81,9 @@ class _AjoutScreenState extends State<AjoutScreen> {
       initialDate: _otherDate ?? s.now,
       firstDate: DateTime(s.year - 1, 1, 1),
       lastDate: s.now,
-      helpText: 'Date de l’opération',
-      cancelText: 'Annuler',
-      confirmText: 'Valider',
+      helpText: context.l10n.txDateHelp,
+      cancelText: context.l10n.cancel,
+      confirmText: context.l10n.validate,
     );
     if (picked != null) {
       setState(() {
@@ -84,27 +102,29 @@ class _AjoutScreenState extends State<AjoutScreen> {
     };
     s.addTransaction(type: _type, categoryId: _cat, amount: _value, date: date, hasTime: hasTime, note: _note.text);
     final messenger = ScaffoldMessenger.of(context);
+    final l = context.l10n;
     Navigator.of(context).pop();
-    messenger.showSnackBar(SnackBar(content: Text('${_isExpense ? 'Dépense' : 'Revenu'} de ${fcfa(_value)} enregistré${_isExpense ? 'e' : ''}')));
+    messenger.showSnackBar(SnackBar(content: Text(_isExpense ? l.savedExpenseSnack(money(_value)) : l.savedIncomeSnack(money(_value)))));
   }
 
   (String, Color, Color) _hint(AppState s) {
+    final l = context.l10n;
     const teal = (Color(0xFFE3F1EE), Color(0xFF145A68));
     const amber = (Color(0xFFFFF1DC), Color(0xFF7A3E05));
     const red = (Color(0xFFFDE8E4), Color(0xFF9B1C14));
-    if (!_isExpense) return ('Ajouté au solde disponible du mois', AppColors.positiveBg, const Color(0xFF0B5E49));
+    if (!_isExpense) return (l.hintIncome, AppColors.positiveBg, const Color(0xFF0B5E49));
     final b = s.budgets.firstWhere((b) => b.category.id == _cat);
     final after = b.spent + _value;
     final left = b.cap - after;
     if (b.cap > 0 && b.spent >= b.cap) {
-      final txt = b.spent > b.cap ? 'Budget déjà dépassé de ${fcfa(b.spent - b.cap)}' : 'Budget de la catégorie déjà atteint';
+      final txt = b.spent > b.cap ? l.hintAlreadyOver(money(b.spent - b.cap)) : l.hintReached;
       return (txt, red.$1, red.$2);
     }
-    if (after > b.cap) return ('Dépassera le budget de ${fcfa(after - b.cap)}', red.$1, red.$2);
+    if (after > b.cap) return (l.hintWillExceed(money(after - b.cap)), red.$1, red.$2);
     final ratio = b.cap == 0 ? 0 : after / b.cap;
-    if (ratio >= 0.9) return ('Alerte 90 % · reste ensuite ${fcfa(left)}', amber.$1, amber.$2);
-    if (ratio >= 0.7) return ('Alerte 70 % · reste ensuite ${fcfa(left)}', amber.$1, amber.$2);
-    return ('Reste ensuite ${fcfa(left)} en ${b.category.name}', teal.$1, teal.$2);
+    if (ratio >= 0.9) return (l.hintAlert90(money(left)), amber.$1, amber.$2);
+    if (ratio >= 0.7) return (l.hintAlert70(money(left)), amber.$1, amber.$2);
+    return (l.hintLeftIn(money(left), b.category.name), teal.$1, teal.$2);
   }
 
   @override
@@ -113,6 +133,8 @@ class _AjoutScreenState extends State<AjoutScreen> {
     final cats = _isExpense ? s.expenseCategories : s.incomeCategories;
     final accent = _isExpense ? AppColors.navy : AppColors.positive;
     final (hint, hintBg, hintFg) = _hint(s);
+    final l = context.l10n;
+    final decimals = AppFormat.currency.decimals > 0;
     return Scaffold(
       backgroundColor: AppColors.surface,
       body: SafeArea(
@@ -125,9 +147,9 @@ class _AjoutScreenState extends State<AjoutScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    BackHeader(title: 'Nouvelle opération', closeIcon: true, backBg: AppColors.background),
+                    BackHeader(title: l.newTransaction, closeIcon: true, backBg: AppColors.background),
                     const SizedBox(height: 14),
-                    Segmented<TxType>(items: const [(TxType.expense, 'Dépense'), (TxType.income, 'Revenu')], value: _type, selectedColor: accent, onChanged: _setType),
+                    Segmented<TxType>(items: [(TxType.expense, l.expense), (TxType.income, l.income)], value: _type, selectedColor: accent, onChanged: _setType),
                     const SizedBox(height: 14),
                     SizedBox(
                       height: 78,
@@ -138,7 +160,7 @@ class _AjoutScreenState extends State<AjoutScreen> {
                             fit: BoxFit.scaleDown,
                             child: Semantics(
                               liveRegion: true,
-                              child: Amount('${_isExpense ? minus : '+'}${fmt(_value)}', size: 40, unitSize: 20, color: _isExpense ? AppColors.ink : AppColors.positive, letterSpacing: -1.2),
+                              child: Amount('${_isExpense ? minus : '+'}$_display', size: 40, unitSize: 20, color: _isExpense ? AppColors.ink : AppColors.positive, letterSpacing: -1.2),
                             ),
                           ),
                           const SizedBox(height: 6),
@@ -176,16 +198,16 @@ class _AjoutScreenState extends State<AjoutScreen> {
                     const SizedBox(height: 14),
                     Row(
                       children: [
-                        PillChip(label: 'Aujourd’hui', selected: _date == _DateChoice.today, radius: 12, activeColor: accent, onTap: () => setState(() => _date = _DateChoice.today)),
+                        PillChip(label: l.today, selected: _date == _DateChoice.today, radius: 12, activeColor: accent, onTap: () => setState(() => _date = _DateChoice.today)),
                         const SizedBox(width: 8),
-                        PillChip(label: 'Hier', selected: _date == _DateChoice.yesterday, radius: 12, activeColor: accent, onTap: () => setState(() => _date = _DateChoice.yesterday)),
+                        PillChip(label: l.yesterday, selected: _date == _DateChoice.yesterday, radius: 12, activeColor: accent, onTap: () => setState(() => _date = _DateChoice.yesterday)),
                         const SizedBox(width: 8),
                         if (_date == _DateChoice.other && _otherDate != null)
-                          PillChip(label: '${_otherDate!.day} ${monthAbbr[_otherDate!.month - 1]}', selected: true, radius: 12, activeColor: accent, onTap: () => _pickDate(s))
+                          PillChip(label: dayMonth(_otherDate!), selected: true, radius: 12, activeColor: accent, onTap: () => _pickDate(s))
                         else
                           Semantics(
                             button: true,
-                            label: 'Choisir une autre date',
+                            label: l.pickOtherDate,
                             child: Material(
                               color: AppColors.surface,
                               shape: RoundedRectangleBorder(
@@ -218,7 +240,7 @@ class _AjoutScreenState extends State<AjoutScreen> {
                               decoration: InputDecoration(
                                 isCollapsed: true,
                                 border: InputBorder.none,
-                                hintText: 'Ajouter une note (facultatif)',
+                                hintText: l.noteHint,
                                 hintStyle: ts(14, color: const Color(0xFF7A8799)),
                               ),
                             ),
@@ -235,10 +257,15 @@ class _AjoutScreenState extends State<AjoutScreen> {
                       crossAxisSpacing: 6,
                       childAspectRatio: 112 / 48,
                       children: [
-                        for (final k in const ['1', '2', '3', '4', '5', '6', '7', '8', '9', '000', '0', 'back'])
+                        for (final k in ['1', '2', '3', '4', '5', '6', '7', '8', '9', decimals ? 'dec' : '000', '0', 'back'])
                           Semantics(
                             button: true,
-                            label: k == 'back' ? 'Effacer' : (k == '000' ? 'Trois zéros' : k),
+                            label: switch (k) {
+                              'back' => l.keyErase,
+                              '000' => l.keyThreeZeros,
+                              'dec' => l.keyDecimal,
+                              _ => k,
+                            },
                             excludeSemantics: true,
                             child: Material(
                               color: AppColors.background,
@@ -248,7 +275,7 @@ class _AjoutScreenState extends State<AjoutScreen> {
                                 onTap: () => _press(k),
                                 onLongPress: k == 'back' ? () => setState(() => _amount = '') : null,
                                 child: Center(
-                                  child: k == 'back' ? const AppIcon(AppIcons.backspace, size: 24, color: AppColors.ink) : Text(k, style: ts(22, weight: FontWeight.w600, tabular: true)),
+                                  child: k == 'back' ? const AppIcon(AppIcons.backspace, size: 24, color: AppColors.ink) : Text(k == 'dec' ? decimalSeparator : k, style: ts(22, weight: FontWeight.w600, tabular: true)),
                                 ),
                               ),
                             ),
@@ -256,14 +283,14 @@ class _AjoutScreenState extends State<AjoutScreen> {
                       ],
                     ),
                     const SizedBox(height: 14),
-                    PrimaryButton(label: _isExpense ? 'Enregistrer la dépense' : 'Enregistrer le revenu', icon: AppIcons.check, onTap: _value > 0 ? () => _save(s) : null),
+                    PrimaryButton(label: _isExpense ? l.saveExpense : l.saveIncome, icon: AppIcons.check, onTap: _value > 0 ? () => _save(s) : null),
                     const SizedBox(height: 8),
                     Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
                         const AppIcon(AppIcons.cloudCheck, size: 14, color: AppColors.muted),
                         const SizedBox(width: 6),
-                        Text('Enregistrée même hors connexion, synchronisée ensuite', style: ts(11, color: AppColors.muted)),
+                        Text(l.savedOffline, style: ts(11, color: AppColors.muted)),
                       ],
                     ),
                   ],
@@ -285,7 +312,7 @@ class _NewCategoryButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return Semantics(
       button: true,
-      label: 'Créer une nouvelle catégorie',
+      label: context.l10n.createCategory,
       excludeSemantics: true,
       child: Material(
         color: AppColors.background,
@@ -298,7 +325,7 @@ class _NewCategoryButton extends StatelessWidget {
             children: [
               const AppIcon(AppIcons.plus, size: 20, color: AppColors.teal, strokeWidth: 2.2),
               const SizedBox(height: 4),
-              Text('Nouvelle', style: ts(11, weight: FontWeight.w700, color: AppColors.teal)),
+              Text(context.l10n.newShort, style: ts(11, weight: FontWeight.w700, color: AppColors.teal)),
             ],
           ),
         ),

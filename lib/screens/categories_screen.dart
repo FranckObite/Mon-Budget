@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../app/icons.dart';
 import '../app/theme.dart';
 import '../data/app_state.dart';
+import '../l10n/l10n.dart';
 import '../data/catalog.dart';
 import '../data/models.dart';
 import '../widgets/category_sheet.dart';
@@ -16,6 +17,7 @@ class CategoriesScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
+    final l = context.l10n;
     final mine = s.customCategories;
     final active = mine.where((c) => !c.archived).toList();
     final archived = mine.where((c) => c.archived).toList();
@@ -23,7 +25,7 @@ class CategoriesScreen extends StatelessWidget {
     Future<void> create() async {
       final messenger = ScaffoldMessenger.of(context);
       final c = await showNewCategorySheet(context);
-      if (c != null) messenger.showSnackBar(SnackBar(content: Text('Catégorie « ${c.name} » créée')));
+      if (c != null) messenger.showSnackBar(SnackBar(content: Text(l.catCreatedSnack(c.name))));
     }
 
     return Scaffold(
@@ -34,7 +36,7 @@ class CategoriesScreen extends StatelessWidget {
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
                 children: [
-                  const BackHeader(title: 'Mes catégories'),
+                  BackHeader(title: l.myCategories),
                   const SizedBox(height: 14),
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
@@ -46,7 +48,7 @@ class CategoriesScreen extends StatelessWidget {
                         const SizedBox(width: 10),
                         Expanded(
                           child: Text(
-                            'Ajoutez vos propres catégories : tontine, scolarité, famille… Elles apparaissent dans la saisie, les budgets et les statistiques.',
+                            l.myCategoriesIntro,
                             style: ts(12, color: AppColors.tealInk, height: 1.45),
                           ),
                         ),
@@ -54,20 +56,20 @@ class CategoriesScreen extends StatelessWidget {
                     ),
                   ),
                   _Group(
-                    title: 'Mes catégories (${active.length})',
+                    title: l.myCategoriesCount(active.length),
                     children: active.isEmpty
                         ? [
                             Padding(
                               padding: const EdgeInsets.symmetric(vertical: 16),
-                              child: Text('Aucune pour le moment. Touchez « Nouvelle catégorie » pour commencer.', style: ts(13, color: AppColors.muted, height: 1.45)),
+                              child: Text(l.noCustomYet, style: ts(13, color: AppColors.muted, height: 1.45)),
                             ),
                           ]
                         : [for (final c in active) _CategoryRow(category: c)],
                   ),
-                  if (archived.isNotEmpty) _Group(title: 'Archivées · gardées dans l’historique', children: [for (final c in archived) _CategoryRow(category: c)]),
+                  if (archived.isNotEmpty) _Group(title: l.archivedGroup, children: [for (final c in archived) _CategoryRow(category: c)]),
                   Padding(
                     padding: const EdgeInsets.fromLTRB(4, 18, 4, 8),
-                    child: Text('Catégories de base · communes à tous', style: ts(13, weight: FontWeight.w700, color: AppColors.muted)),
+                    child: Text(l.baseCategories, style: ts(13, weight: FontWeight.w700, color: AppColors.muted)),
                   ),
                   AppCard(
                     radius: 22,
@@ -90,7 +92,7 @@ class CategoriesScreen extends StatelessWidget {
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
-              child: PrimaryButton(label: 'Nouvelle catégorie', icon: AppIcons.plus, onTap: create),
+              child: PrimaryButton(label: l.catNewTitle, icon: AppIcons.plus, onTap: create),
             ),
           ],
         ),
@@ -143,24 +145,25 @@ class _CategoryRow extends StatelessWidget {
     final s = AppScope.read(context);
     final c = category;
     final uses = s.usesOf(c.id);
-    final sub = '${c.isExpense ? 'Dépense' : 'Revenu'} · ${uses == 0 ? 'aucune opération' : uses == 1 ? '1 opération' : '$uses opérations'}';
+    final l = context.l10n;
+    final sub = '${c.isExpense ? l.expense : l.income} · ${l.opsCount(uses)}';
 
     void toggle() {
       final messenger = ScaffoldMessenger.of(context);
       if (c.archived) {
         final problem = s.categoryNameProblem(c.name, c.type);
         if (problem != null) {
-          messenger.showSnackBar(SnackBar(content: Text(problem == 'Cette catégorie existe déjà.' ? 'Une catégorie active porte déjà ce nom.' : problem)));
+          messenger.showSnackBar(SnackBar(content: Text(problem == l.errCategoryExists ? l.activeNameTaken : problem)));
           return;
         }
         s.restoreCategory(c.id);
-        messenger.showSnackBar(SnackBar(content: Text('« ${c.name} » est de nouveau proposée')));
+        messenger.showSnackBar(SnackBar(content: Text(l.catRestoredSnack(c.name))));
       } else {
         s.archiveCategory(c.id);
         messenger.showSnackBar(
           SnackBar(
-            content: Text('« ${c.name} » archivée. Ses opérations restent dans l’historique.'),
-            action: SnackBarAction(label: 'Annuler', textColor: AppColors.heroBar, onPressed: () => s.restoreCategory(c.id)),
+            content: Text(l.catArchivedSnack(c.name)),
+            action: SnackBarAction(label: l.cancel, textColor: AppColors.heroBar, onPressed: () => s.restoreCategory(c.id)),
           ),
         );
       }
@@ -186,11 +189,11 @@ class _CategoryRow extends StatelessWidget {
             ),
             if (!c.archived)
               IconButton(
-                tooltip: 'Renommer ${c.name}',
+                tooltip: l.renameNamed(c.name),
                 onPressed: () async {
                   final messenger = ScaffoldMessenger.of(context);
                   final updated = await showEditCategorySheet(context, c);
-                  if (updated != null) messenger.showSnackBar(SnackBar(content: Text('Catégorie « ${updated.name} » enregistrée')));
+                  if (updated != null) messenger.showSnackBar(SnackBar(content: Text(l.catSavedSnack(updated.name))));
                 },
                 style: IconButton.styleFrom(minimumSize: const Size(40, 40), backgroundColor: AppColors.background, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))),
                 icon: const AppIcon(AppIcons.pencil, size: 18, color: AppColors.navy),
@@ -204,7 +207,7 @@ class _CategoryRow extends StatelessWidget {
                 side: const BorderSide(color: AppColors.border),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
               ),
-              child: Text(c.archived ? 'Restaurer' : 'Archiver', style: ts(13, weight: FontWeight.w700, color: c.archived ? AppColors.teal : AppColors.slate)),
+              child: Text(c.archived ? l.restore : l.archive, style: ts(13, weight: FontWeight.w700, color: c.archived ? AppColors.teal : AppColors.slate)),
             ),
           ],
         ),

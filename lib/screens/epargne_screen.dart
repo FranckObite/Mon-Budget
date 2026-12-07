@@ -6,18 +6,21 @@ import '../app/theme.dart';
 import '../data/app_state.dart';
 import '../data/catalog.dart';
 import '../data/models.dart';
+import '../l10n/l10n.dart';
 import '../widgets/common.dart';
 
 /// 4 · Épargne — objectifs, reliés à la catégorie « Épargne » du budget.
 class EpargneScreen extends StatelessWidget {
   const EpargneScreen({super.key});
 
-  static const _tipAmount = 25000;
-  static const _quickAmount = 10000;
+  /// 25 000 FCFA / 25 € suggested, 10 000 FCFA / 10 € per quick deposit.
+  static int get _tipAmount => Money.pivot(25);
+  static int get _quickAmount => Money.pivot(10);
 
   @override
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
+    final l = context.l10n;
     final cap = s.caps['epargne'] ?? 0;
     final safety = s.goals.where((g) => g.saved < g.target).firstOrNull;
     final showTip = safety != null && !s.savingTipDismissed && s.hasBudget && s.budgetLeft >= _tipAmount * 2;
@@ -25,8 +28,8 @@ class EpargneScreen extends StatelessWidget {
     return PageScroll(
       children: [
         PageTitle(
-          'Épargne',
-          action: SquareIconButton(icon: AppIcons.plus, label: 'Créer un objectif', bg: AppColors.navy, fg: Colors.white, iconSize: 22, strokeWidth: 2.2, onTap: () => showNewGoalSheet(context)),
+          l.navSavings,
+          action: SquareIconButton(icon: AppIcons.plus, label: l.createGoal, bg: AppColors.navy, fg: Colors.white, iconSize: 22, strokeWidth: 2.2, onTap: () => showNewGoalSheet(context)),
         ),
         Container(
           padding: const EdgeInsets.all(22),
@@ -35,7 +38,7 @@ class EpargneScreen extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Total épargné',
+                l.totalSaved,
                 style: ts(13, weight: FontWeight.w500, color: const Color(0xFFD3ECEF)),
               ),
               const SizedBox(height: 6),
@@ -51,7 +54,7 @@ class EpargneScreen extends StatelessWidget {
                   const SizedBox(width: 6),
                   Expanded(
                     child: Text(
-                      '${s.mask(fmtSigned(s.savedThisMonth))} FCFA mis de côté en ${monthNames[s.month - 1]}',
+                      l.savedInMonth(s.maskMoney(s.savedThisMonth, signed: true), monthNames[s.month - 1]),
                       style: ts(13, weight: FontWeight.w600, color: Colors.white, tabular: true),
                     ),
                   ),
@@ -61,7 +64,7 @@ class EpargneScreen extends StatelessWidget {
               ProgressTrack(value: cap == 0 ? 0 : s.savedThisMonth / cap, color: Colors.white, trackColor: Colors.white.withValues(alpha: 0.18)),
               const SizedBox(height: 6),
               Text(
-                cap == 0 ? 'Aucun plafond Épargne dans le budget du mois' : 'Catégorie Épargne du budget : ${s.mask(fmt(s.savedThisMonth))} / ${fmt(cap)} FCFA prévus',
+                cap == 0 ? l.noSavingsCap : l.savingsCapProgress(s.mask(fmt(s.savedThisMonth)), money(cap)),
                 style: ts(12, color: const Color(0xFFD3ECEF), tabular: true),
               ),
             ],
@@ -84,10 +87,10 @@ class EpargneScreen extends StatelessWidget {
                           style: ts(14, color: AppColors.slate, height: 1.45),
                           children: [
                             TextSpan(
-                              text: 'Vous avez ${fcfa(s.budgetLeft)} de marge ce mois-ci. ',
+                              text: l.tipMargin(money(s.budgetLeft)),
                               style: ts(14, weight: FontWeight.w700, height: 1.45),
                             ),
-                            TextSpan(text: 'Mettre ${fcfa(_tipAmount)} de côté pour « ${safety.name} » ?'),
+                            TextSpan(text: l.tipPutAside(money(_tipAmount), safety.name)),
                           ],
                         ),
                       ),
@@ -102,7 +105,7 @@ class EpargneScreen extends StatelessWidget {
                       onPressed: s.dismissSavingTip,
                       style: TextButton.styleFrom(foregroundColor: AppColors.slate, minimumSize: const Size(0, 40)),
                       child: Text(
-                        'Plus tard',
+                        l.later,
                         style: ts(13, weight: FontWeight.w600, color: AppColors.slate),
                       ),
                     ),
@@ -118,7 +121,7 @@ class EpargneScreen extends StatelessWidget {
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                       ),
                       child: Text(
-                        'Épargner ${fcfa(_tipAmount)}',
+                        l.saveAmount(money(_tipAmount)),
                         style: ts(13, weight: FontWeight.w700, color: Colors.white),
                       ),
                     ),
@@ -129,7 +132,7 @@ class EpargneScreen extends StatelessWidget {
           ),
         Padding(
           padding: const EdgeInsets.only(top: 4),
-          child: Text('Mes objectifs', style: ts(17, weight: FontWeight.w700)),
+          child: Text(l.myGoals, style: ts(17, weight: FontWeight.w700)),
         ),
         if (s.goals.isEmpty)
           AppCard(
@@ -139,15 +142,15 @@ class EpargneScreen extends StatelessWidget {
               children: [
                 const IconTile(icon: AppIcons.shield, bg: AppColors.tealSoft, fg: AppColors.teal, size: 52, radius: 16, iconSize: 24),
                 const SizedBox(height: 12),
-                Text('Aucun objectif pour l’instant', style: ts(15, weight: FontWeight.w700)),
+                Text(l.noGoals, style: ts(15, weight: FontWeight.w700)),
                 const SizedBox(height: 4),
                 Text(
-                  'Fonds de sécurité, rentrée scolaire, équipement… Fixez un montant et suivez votre progression.',
+                  l.noGoalsBody,
                   textAlign: TextAlign.center,
                   style: ts(13, color: AppColors.muted, height: 1.45),
                 ),
                 const SizedBox(height: 14),
-                PrimaryButton(label: 'Créer un objectif', icon: AppIcons.plus, color: AppColors.teal, onTap: () => showNewGoalSheet(context)),
+                PrimaryButton(label: l.createGoal, icon: AppIcons.plus, color: AppColors.teal, onTap: () => showNewGoalSheet(context)),
               ],
             ),
           ),
@@ -168,22 +171,23 @@ class _GoalCard extends StatelessWidget {
     return '${monthAbbr[d.month - 1]} ${d.year}';
   }
 
-  String get _forecast {
+  String _forecast(AppLocalizations l) {
     final left = goal.target - goal.saved;
-    if (left <= 0) return 'Objectif atteint, bravo !';
+    if (left <= 0) return l.goalReached;
     final months = goal.monthsLeft(state.now);
     if (months != null) {
-      final perMonth = (left / months / 500).ceil() * 500;
-      return 'Mettre ${fmt(perMonth)} FCFA/mois pour être prêt en ${_when(months)}';
+      final perMonth = Money.ceil(left / months, Money.pivot(0.5));
+      return l.goalPerMonthBy(money(perMonth), _when(months));
     }
     final m = goal.monthly;
-    if (m == null || m <= 0) return 'Encore ${fcfa(left)} à mettre de côté';
-    return 'À ${fmt(m)} FCFA/mois : atteint en ${_when((left / m).ceil())}';
+    if (m == null || m <= 0) return l.goalStillToSave(money(left));
+    return l.goalAtMonthly(money(m), _when((left / m).ceil()));
   }
 
   @override
   Widget build(BuildContext context) {
     final ratio = goal.target <= 0 ? 1.0 : (goal.saved / goal.target).clamp(0.0, 1.0);
+    final l = context.l10n;
     return AppCard(
       radius: 22,
       child: Column(
@@ -198,7 +202,7 @@ class _GoalCard extends StatelessWidget {
                   children: [
                     Text(goal.name, style: ts(15, weight: FontWeight.w700)),
                     const SizedBox(height: 2),
-                    Text('${state.mask(fmt(goal.saved))} sur ${fmt(goal.target)} FCFA', style: ts(13, color: AppColors.muted, tabular: true)),
+                    Text(l.goalSavedOf(state.mask(fmt(goal.saved)), money(goal.target)), style: ts(13, color: AppColors.muted, tabular: true)),
                   ],
                 ),
               ),
@@ -214,12 +218,12 @@ class _GoalCard extends StatelessWidget {
           Row(
             children: [
               Expanded(
-                child: Text(_forecast, style: ts(12, color: AppColors.slate, height: 1.4, tabular: true)),
+                child: Text(_forecast(l), style: ts(12, color: AppColors.slate, height: 1.4, tabular: true)),
               ),
               const SizedBox(width: 8),
               Semantics(
                 button: true,
-                label: 'Ajouter ${fcfa(EpargneScreen._quickAmount)} à ${goal.name}',
+                label: l.addToGoal(money(EpargneScreen._quickAmount), goal.name),
                 excludeSemantics: true,
                 child: OutlinedButton(
                   onPressed: onAdd,
@@ -283,19 +287,30 @@ class _NewGoalSheetState extends State<_NewGoalSheet> {
   void _save() {
     final target = parseAmount(_target.text);
     final monthly = parseAmount(_monthly.text);
-    if (_name.text.trim().isEmpty) return setState(() => _error = 'Donnez un nom à votre objectif.');
-    if (target == null || target <= 0) return setState(() => _error = 'Indiquez le montant à atteindre.');
+    final l = context.l10n;
+    if (_name.text.trim().isEmpty) return setState(() => _error = l.goalNameMissing);
+    if (target == null || target <= 0) return setState(() => _error = l.goalTargetMissing);
     final s = AppScope.read(context);
     s.addGoal(name: _name.text, target: target, style: _style, monthly: _plan == _GoalPlan.monthly ? monthly : null, deadline: _plan == _GoalPlan.dated ? DateTime(s.year, s.month + _months) : null);
     final messenger = ScaffoldMessenger.of(context);
     Navigator.of(context).pop();
-    messenger.showSnackBar(SnackBar(content: Text('Objectif « ${_name.text.trim()} » créé')));
+    messenger.showSnackBar(SnackBar(content: Text(l.goalCreatedSnack(_name.text.trim()))));
   }
 
   @override
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
     final due = DateTime(s.year, s.month + _months);
+    final l = context.l10n;
+    final amountKeyboard = TextInputType.numberWithOptions(decimal: AppFormat.currency.decimals > 0);
+    String styleName(String key) => switch (key) {
+      'ecole' => l.goalStyleEcole,
+      'pc' => l.goalStylePc,
+      'maison' => l.goalStyleMaison,
+      'auto' => l.goalStyleAuto,
+      'sante' => l.goalStyleSante,
+      _ => l.goalStyleSecu,
+    };
     return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
       child: SingleChildScrollView(
@@ -304,7 +319,7 @@ class _NewGoalSheetState extends State<_NewGoalSheet> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text('Nouvel objectif', style: ts(20, weight: FontWeight.w800)),
+            Text(l.newGoal, style: ts(20, weight: FontWeight.w800)),
             const SizedBox(height: 16),
             Row(
               children: [
@@ -314,7 +329,7 @@ class _NewGoalSheetState extends State<_NewGoalSheet> {
                     child: Semantics(
                       button: true,
                       selected: e.key == _style,
-                      label: 'Icône ${e.key}',
+                      label: l.goalStyleLabel(styleName(e.key)),
                       child: GestureDetector(
                         onTap: () => setState(() => _style = e.key),
                         child: AnimatedContainer(
@@ -335,26 +350,26 @@ class _NewGoalSheetState extends State<_NewGoalSheet> {
               ],
             ),
             const SizedBox(height: 16),
-            const FieldLabel('Nom de l’objectif'),
-            TextField(controller: _name, style: ts(15), textCapitalization: TextCapitalization.sentences, textInputAction: TextInputAction.next, decoration: fieldDecoration('ex. Fonds de sécurité')),
+            FieldLabel(l.goalName),
+            TextField(controller: _name, style: ts(15), textCapitalization: TextCapitalization.sentences, textInputAction: TextInputAction.next, decoration: fieldDecoration(l.goalNameHint)),
             const SizedBox(height: 14),
-            const FieldLabel('Montant à atteindre'),
+            FieldLabel(l.goalTarget),
             TextField(
               controller: _target,
               style: ts(15, tabular: true),
-              keyboardType: TextInputType.number,
-              decoration: fieldDecoration('ex. 500 000', suffixText: 'FCFA'),
+              keyboardType: amountKeyboard,
+              decoration: fieldDecoration(l.exampleAmount(fmt(Money.pivot(500))), suffixText: AppFormat.currency.symbol),
             ),
             const SizedBox(height: 16),
-            Segmented<_GoalPlan>(items: const [(_GoalPlan.monthly, 'Montant par mois'), (_GoalPlan.dated, 'Date à atteindre')], value: _plan, onChanged: (v) => setState(() => _plan = v)),
+            Segmented<_GoalPlan>(items: [(_GoalPlan.monthly, l.planMonthly), (_GoalPlan.dated, l.planDated)], value: _plan, onChanged: (v) => setState(() => _plan = v)),
             const SizedBox(height: 14),
             if (_plan == _GoalPlan.monthly) ...[
-              const FieldLabel('Je mets de côté chaque mois (facultatif)'),
+              FieldLabel(l.monthlyOptional),
               TextField(
                 controller: _monthly,
                 style: ts(15, tabular: true),
-                keyboardType: TextInputType.number,
-                decoration: fieldDecoration('ex. 30 000', suffixText: 'FCFA'),
+                keyboardType: amountKeyboard,
+                decoration: fieldDecoration(l.exampleAmount(fmt(Money.pivot(30))), suffixText: AppFormat.currency.symbol),
               ),
             ] else
               Container(
@@ -362,16 +377,16 @@ class _NewGoalSheetState extends State<_NewGoalSheet> {
                 decoration: BoxDecoration(color: AppColors.background, borderRadius: BorderRadius.circular(14)),
                 child: Row(
                   children: [
-                    IconButton(tooltip: 'Un mois plus tôt', onPressed: _months > 1 ? () => setState(() => _months--) : null, icon: const AppIcon(AppIcons.minusLine, size: 18, strokeWidth: 2.2)),
+                    IconButton(tooltip: l.monthEarlier, onPressed: _months > 1 ? () => setState(() => _months--) : null, icon: const AppIcon(AppIcons.minusLine, size: 18, strokeWidth: 2.2)),
                     Expanded(
                       child: Column(
                         children: [
                           Text('${capitalize(monthNames[due.month - 1])} ${due.year}', style: ts(16, weight: FontWeight.w700)),
-                          Text('dans $_months mois', style: ts(12, color: AppColors.muted)),
+                          Text(l.inMonths(_months), style: ts(12, color: AppColors.muted)),
                         ],
                       ),
                     ),
-                    IconButton(tooltip: 'Un mois plus tard', onPressed: _months < 120 ? () => setState(() => _months++) : null, icon: const AppIcon(AppIcons.plus, size: 18, strokeWidth: 2.2)),
+                    IconButton(tooltip: l.monthLater, onPressed: _months < 120 ? () => setState(() => _months++) : null, icon: const AppIcon(AppIcons.plus, size: 18, strokeWidth: 2.2)),
                   ],
                 ),
               ),
@@ -383,7 +398,7 @@ class _NewGoalSheetState extends State<_NewGoalSheet> {
               ),
             ],
             const SizedBox(height: 18),
-            PrimaryButton(label: 'Créer l’objectif', icon: AppIcons.check, onTap: _save),
+            PrimaryButton(label: l.createTheGoal, icon: AppIcons.check, onTap: _save),
           ],
         ),
       ),

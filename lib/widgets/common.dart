@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 
+import '../app/format.dart';
 import '../app/icons.dart';
 import '../app/theme.dart';
 import '../data/app_state.dart';
 import '../data/models.dart';
+import '../l10n/l10n.dart';
 
 /// White rounded card.
 class AppCard extends StatelessWidget {
@@ -134,7 +136,7 @@ class BackHeader extends StatelessWidget {
       children: [
         SquareIconButton(
           icon: closeIcon ? AppIcons.close : AppIcons.chevronLeft,
-          label: closeIcon ? 'Fermer' : 'Retour',
+          label: closeIcon ? context.l10n.close : context.l10n.back,
           bg: backBg,
           strokeWidth: 2,
           onTap: onBack ?? () => Navigator.of(context).maybePop(),
@@ -410,7 +412,7 @@ class PrimaryButton extends StatelessWidget {
   }
 }
 
-/// Amount followed by a smaller "FCFA" unit.
+/// Amount with its currency symbol in a smaller size: "12 500 FCFA", "$12.50".
 class Amount extends StatelessWidget {
   const Amount(this.value, {super.key, required this.size, this.unitSize, this.color = AppColors.ink, this.weight = FontWeight.w800, this.letterSpacing = 0});
 
@@ -423,19 +425,22 @@ class Amount extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final valueStyle = ts(size, weight: weight, color: color, letterSpacing: letterSpacing, tabular: true, height: 1.1);
+    final unitStyle = ts(unitSize ?? size / 2, weight: FontWeight.w700, color: color, tabular: true);
+    final c = AppFormat.currency;
+    final List<TextSpan> spans;
+    if (AppFormat.fr || !c.prefixEn) {
+      spans = [TextSpan(text: value, style: valueStyle), TextSpan(text: '\u00A0${c.symbol}', style: unitStyle)];
+    } else {
+      final signed = value.startsWith(minus) || value.startsWith('+');
+      spans = [
+        if (signed) TextSpan(text: value[0], style: valueStyle),
+        TextSpan(text: c.symbol, style: unitStyle),
+        TextSpan(text: signed ? value.substring(1) : value, style: valueStyle),
+      ];
+    }
     return Text.rich(
-      TextSpan(
-        children: [
-          TextSpan(
-            text: value,
-            style: ts(size, weight: weight, color: color, letterSpacing: letterSpacing, tabular: true, height: 1.1),
-          ),
-          TextSpan(
-            text: ' FCFA',
-            style: ts(unitSize ?? size / 2, weight: FontWeight.w700, color: color, tabular: true),
-          ),
-        ],
-      ),
+      TextSpan(children: spans),
       maxLines: 1,
       softWrap: false,
     );
@@ -519,7 +524,7 @@ class PendingBadge extends StatelessWidget {
         const SizedBox(width: 4),
         Flexible(
           child: Text(
-            'En attente de synchro',
+            context.l10n.pendingSync,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: ts(11, weight: FontWeight.w600, color: const Color(0xFF7A3E05)),
@@ -682,10 +687,4 @@ class FieldLabel extends StatelessWidget {
       style: ts(13, weight: FontWeight.w600, color: AppColors.slate),
     ),
   );
-}
-
-/// Parses a typed FCFA amount ("150 000", "150000") — null when empty or invalid.
-int? parseAmount(String s) {
-  final digits = s.replaceAll(RegExp(r'[^0-9]'), '');
-  return digits.isEmpty ? null : int.tryParse(digits);
 }

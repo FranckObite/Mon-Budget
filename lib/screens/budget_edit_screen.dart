@@ -4,6 +4,7 @@ import '../app/format.dart';
 import '../app/icons.dart';
 import '../app/theme.dart';
 import '../data/app_state.dart';
+import '../l10n/l10n.dart';
 import '../widgets/category_sheet.dart';
 import '../widgets/common.dart';
 
@@ -21,8 +22,9 @@ class _BudgetEditScreenState extends State<BudgetEditScreen> {
   late bool _repeat;
   bool _init = false;
 
-  static const _step = 5000;
-  static const _globalStep = 10000;
+  /// 5 000 FCFA / 5 € per category, 10 000 FCFA / 10 € for the total.
+  int get _step => Money.pivot(5);
+  int get _globalStep => Money.pivot(10);
 
   @override
   void didChangeDependencies() {
@@ -42,13 +44,14 @@ class _BudgetEditScreenState extends State<BudgetEditScreen> {
   @override
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
+    final l = context.l10n;
     final alloc = _caps.values.fold(0, (a, b) => a + b);
     final left = _global - alloc;
     final (leftLabel, leftColor) = left == 0
-        ? ('Tout est réparti', AppColors.heroBar)
+        ? (l.allAllocated, AppColors.heroBar)
         : left > 0
-        ? ('Reste ${fmt(left)} à répartir', const Color(0xFFFFD08A))
-        : ('Dépasse de ${fmt(left)}', const Color(0xFFFFB4A6));
+        ? (l.leftToAllocate(money(left)), const Color(0xFFFFD08A))
+        : (l.overAllocated(money(left)), const Color(0xFFFFB4A6));
     final cats = s.expenseCategories;
 
     return Scaffold(
@@ -57,7 +60,7 @@ class _BudgetEditScreenState extends State<BudgetEditScreen> {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
           children: [
-            BackHeader(title: 'Budget ${s.ofMonth(s.month)}'),
+            BackHeader(title: capitalize(l.budgetMonthTitle(ofMonth(s.month)))),
             const SizedBox(height: 14),
             Container(
               padding: const EdgeInsets.all(20),
@@ -66,7 +69,7 @@ class _BudgetEditScreenState extends State<BudgetEditScreen> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Text(
-                    'Budget global du mois',
+                    l.globalBudgetOfMonth,
                     style: ts(13, weight: FontWeight.w500, color: AppColors.heroMuted),
                   ),
                   const SizedBox(height: 14),
@@ -74,18 +77,18 @@ class _BudgetEditScreenState extends State<BudgetEditScreen> {
                     children: [
                       _StepButton(
                         icon: AppIcons.minusLine,
-                        label: 'Diminuer le budget global de 10 000 FCFA',
+                        label: l.decreaseGlobal(money(_globalStep)),
                         dark: true,
                         onTap: () => setState(() => _global = (_global - _globalStep).clamp(0, 1 << 31)),
                       ),
                       Expanded(
                         child: Semantics(
                           button: true,
-                          label: 'Saisir le budget global',
+                          label: l.typeGlobal,
                           child: InkWell(
                             borderRadius: BorderRadius.circular(12),
                             onTap: () async {
-                              final v = await _typeAmount('Budget global du mois', _global);
+                              final v = await _typeAmount(l.globalBudgetOfMonth, _global);
                               if (v != null) setState(() => _global = v);
                             },
                             child: Padding(
@@ -100,12 +103,12 @@ class _BudgetEditScreenState extends State<BudgetEditScreen> {
                           ),
                         ),
                       ),
-                      _StepButton(icon: AppIcons.plus, label: 'Augmenter le budget global de 10 000 FCFA', dark: true, onTap: () => setState(() => _global += _globalStep)),
+                      _StepButton(icon: AppIcons.plus, label: l.increaseGlobal(money(_globalStep)), dark: true, onTap: () => setState(() => _global += _globalStep)),
                     ],
                   ),
                   const SizedBox(height: 14),
                   Text(
-                    'Revenus du mois : ${fmt(s.income)} FCFA · non budgété : ${fmtSigned(s.income - _global)} FCFA',
+                    l.monthIncomeUnbudgeted(money(s.income), moneySigned(s.income - _global)),
                     textAlign: TextAlign.center,
                     style: ts(12, color: AppColors.heroMuted, tabular: true),
                   ),
@@ -119,9 +122,9 @@ class _BudgetEditScreenState extends State<BudgetEditScreen> {
                           TextSpan(
                             style: ts(12, color: AppColors.heroMuted, tabular: true),
                             children: [
-                              const TextSpan(text: 'Réparti : '),
+                              TextSpan(text: l.allocatedLabel),
                               TextSpan(
-                                text: '${fmt(alloc)} FCFA',
+                                text: money(alloc),
                                 style: ts(12, weight: FontWeight.w700, color: Colors.white, tabular: true),
                               ),
                             ],
@@ -143,10 +146,10 @@ class _BudgetEditScreenState extends State<BudgetEditScreen> {
               child: Row(
                 children: [
                   Expanded(
-                    child: Text('Plafonds par catégorie', style: ts(16, weight: FontWeight.w700)),
+                    child: Text(l.capsTitle, style: ts(16, weight: FontWeight.w700)),
                   ),
                   Text(
-                    'touchez un montant pour le saisir',
+                    l.tapToType,
                     style: ts(12, weight: FontWeight.w600, color: AppColors.muted),
                   ),
                 ],
@@ -173,18 +176,18 @@ class _BudgetEditScreenState extends State<BudgetEditScreen> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(cats[i].name, style: ts(14, weight: FontWeight.w600, height: 1.25)),
-                                Text('Réalisé ${fmt(s.spentIn(cats[i].id))}', style: ts(11, color: AppColors.muted, tabular: true)),
+                                Text(l.spentAmount(fmt(s.spentIn(cats[i].id))), style: ts(11, color: AppColors.muted, tabular: true)),
                               ],
                             ),
                           ),
                           _StepButton(
                             icon: AppIcons.minusLine,
-                            label: 'Diminuer ${cats[i].name}',
+                            label: l.decreaseCategory(cats[i].name),
                             onTap: () => setState(() => _caps[cats[i].id] = ((_caps[cats[i].id] ?? 0) - _step).clamp(0, 1 << 31)),
                           ),
                           Semantics(
                             button: true,
-                            label: 'Saisir le plafond ${cats[i].name}',
+                            label: l.typeCap(cats[i].name),
                             excludeSemantics: true,
                             child: InkWell(
                               borderRadius: BorderRadius.circular(8),
@@ -205,7 +208,7 @@ class _BudgetEditScreenState extends State<BudgetEditScreen> {
                               ),
                             ),
                           ),
-                          _StepButton(icon: AppIcons.plus, label: 'Augmenter ${cats[i].name}', onTap: () => setState(() => _caps[cats[i].id] = (_caps[cats[i].id] ?? 0) + _step)),
+                          _StepButton(icon: AppIcons.plus, label: l.increaseCategory(cats[i].name), onTap: () => setState(() => _caps[cats[i].id] = (_caps[cats[i].id] ?? 0) + _step)),
                         ],
                       ),
                     ),
@@ -221,7 +224,7 @@ class _BudgetEditScreenState extends State<BudgetEditScreen> {
                   if (c != null && mounted) setState(() => _caps[c.id] = 0);
                 },
                 icon: const AppIcon(AppIcons.plus, size: 18, color: AppColors.teal, strokeWidth: 2.2),
-                label: Text('Ajouter une catégorie', style: ts(14, weight: FontWeight.w700, color: AppColors.teal)),
+                label: Text(l.addCategory, style: ts(14, weight: FontWeight.w700, color: AppColors.teal)),
               ),
             ),
             const SizedBox(height: 4),
@@ -234,14 +237,14 @@ class _BudgetEditScreenState extends State<BudgetEditScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('Reconduire chaque mois', style: ts(14, weight: FontWeight.w700)),
+                        Text(l.repeatMonthly, style: ts(14, weight: FontWeight.w700)),
                         const SizedBox(height: 2),
-                        Text('Les mêmes plafonds seront proposés le mois prochain', style: ts(12, color: AppColors.muted)),
+                        Text(l.repeatMonthlySub, style: ts(12, color: AppColors.muted)),
                       ],
                     ),
                   ),
                   const SizedBox(width: 12),
-                  AppSwitch(value: _repeat, label: 'Reconduire chaque mois', onChanged: (v) => setState(() => _repeat = v)),
+                  AppSwitch(value: _repeat, label: l.repeatMonthly, onChanged: (v) => setState(() => _repeat = v)),
                 ],
               ),
             ),
@@ -255,13 +258,13 @@ class _BudgetEditScreenState extends State<BudgetEditScreen> {
           border: Border(top: BorderSide(color: AppColors.divider)),
         ),
         child: PrimaryButton(
-          label: 'Enregistrer le budget',
+          label: l.saveBudget,
           icon: AppIcons.check,
           onTap: () {
             s.saveBudget(global: _global, caps: _caps, repeat: _repeat);
             final messenger = ScaffoldMessenger.of(context);
             Navigator.of(context).pop();
-            messenger.showSnackBar(SnackBar(content: Text('Budget enregistré : ${fcfa(_global)}')));
+            messenger.showSnackBar(SnackBar(content: Text(l.budgetSavedSnack(money(_global)))));
           },
         ),
       ),
@@ -316,7 +319,7 @@ class _AmountDialog extends StatefulWidget {
 }
 
 class _AmountDialogState extends State<_AmountDialog> {
-  late final _c = TextEditingController(text: widget.initial == 0 ? '' : '${widget.initial}');
+  late final _c = TextEditingController(text: widget.initial == 0 ? '' : '${Money.toMajor(widget.initial)}'.replaceAll('.', decimalSeparator));
 
   @override
   void dispose() {
@@ -335,19 +338,19 @@ class _AmountDialogState extends State<_AmountDialog> {
       content: TextField(
         controller: _c,
         autofocus: true,
-        keyboardType: TextInputType.number,
+        keyboardType: TextInputType.numberWithOptions(decimal: AppFormat.currency.decimals > 0),
         style: ts(18, weight: FontWeight.w700, tabular: true),
         onSubmitted: (_) => _done(),
-        decoration: fieldDecoration('0', suffixText: 'FCFA'),
+        decoration: fieldDecoration('0', suffixText: AppFormat.currency.symbol),
       ),
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: Text('Annuler', style: ts(14, weight: FontWeight.w600, color: AppColors.slate)),
+          child: Text(context.l10n.cancel, style: ts(14, weight: FontWeight.w600, color: AppColors.slate)),
         ),
         TextButton(
           onPressed: _done,
-          child: Text('Valider', style: ts(14, weight: FontWeight.w700, color: AppColors.teal)),
+          child: Text(context.l10n.validate, style: ts(14, weight: FontWeight.w700, color: AppColors.teal)),
         ),
       ],
     );
