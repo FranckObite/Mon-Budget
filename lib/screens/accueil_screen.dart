@@ -8,6 +8,7 @@ import '../data/app_state.dart';
 import '../data/models.dart';
 import '../l10n/l10n.dart';
 import '../widgets/common.dart';
+import '../widgets/transaction_sheet.dart';
 
 /// 1 · Accueil — tableau de bord financier (spec 3.4).
 class AccueilScreen extends StatelessWidget {
@@ -372,14 +373,19 @@ class TransactionRow extends StatelessWidget {
     final s = AppScope.of(context);
     final c = s.category(t.categoryId);
     final sub = t.hasTime ? '${c.name} · ${hhmm(t.date)}' : c.name;
-    return TransactionTile(
-      icon: IconTile.category(c, size: compact ? 40 : 44, radius: compact ? 12 : 14, iconSize: compact ? 18 : 20),
-      title: t.label,
-      subtitle: sub,
-      amount: s.maskMoney(t.signed, signed: true),
-      amountColor: t.isExpense ? AppColors.ink : AppColors.positive,
-      pending: compact && t.pendingSync,
-      compact: compact,
+    // Tap: details, with the option to delete the operation.
+    return InkWell(
+      borderRadius: BorderRadius.circular(12),
+      onTap: () => showTransactionSheet(context, t),
+      child: TransactionTile(
+        icon: IconTile.category(c, size: compact ? 40 : 44, radius: compact ? 12 : 14, iconSize: compact ? 18 : 20),
+        title: t.label,
+        subtitle: sub,
+        amount: s.maskMoney(t.signed, signed: true),
+        amountColor: t.isExpense ? AppColors.ink : AppColors.positive,
+        pending: compact && t.pendingSync,
+        compact: compact,
+      ),
     );
   }
 }

@@ -87,6 +87,28 @@ class FirestoreStore implements RemoteStore {
   );
 
   @override
+  void updateGoal(SavingsGoal g) => _run(
+    _goals.doc(g.id).set({
+      'name': g.name,
+      'target': _out(g.target),
+      'saved': _out(g.saved),
+      'style': g.style,
+      'monthly': g.monthly == null ? null : _out(g.monthly!),
+      'deadline': g.deadline == null ? null : Timestamp.fromDate(g.deadline!),
+    }, SetOptions(merge: true)),
+  );
+
+  @override
+  void deleteGoal(SavingsGoal g) => _run(_goals.doc(g.id).delete());
+
+  @override
+  void deleteTransaction(Transaction t, {SavingsGoal? goal}) {
+    final batch = _db.batch()..delete(_txs.doc(t.id));
+    if (goal != null) batch.set(_goals.doc(goal.id), {'saved': _out(goal.saved)}, SetOptions(merge: true));
+    _run(batch.commit());
+  }
+
+  @override
   void putCategory(Category c, {bool isNew = false}) => _run(
     _categories.doc(c.id).set({
       'name': c.name,
@@ -126,6 +148,7 @@ class FirestoreStore implements RemoteStore {
     'date': Timestamp.fromDate(t.date),
     'hasTime': t.hasTime,
     'note': t.note,
+    if (t.goalId != null) 'goalId': t.goalId,
     'createdAt': FieldValue.serverTimestamp(),
   };
 
@@ -143,6 +166,7 @@ class FirestoreStore implements RemoteStore {
       hasTime: m['hasTime'] as bool? ?? true,
       note: m['note'] as String? ?? '',
       pendingSync: d.metadata.hasPendingWrites,
+      goalId: m['goalId'] as String?,
     );
   }
 

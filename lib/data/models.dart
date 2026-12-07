@@ -60,6 +60,7 @@ class Transaction {
     this.hasTime = true,
     this.note = '',
     this.pendingSync = false,
+    this.goalId,
   });
 
   final String id;
@@ -73,6 +74,9 @@ class Transaction {
   final bool hasTime;
   final String note;
   bool pendingSync;
+
+  /// Savings goal this deposit was made to (null for any other operation).
+  final String? goalId;
 
   bool get isExpense => type == TxType.expense;
   int get signed => isExpense ? -amount : amount;

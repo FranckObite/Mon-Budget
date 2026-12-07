@@ -2953,6 +2953,210 @@ abstract class AppLocalizations {
   /// In fr, this message translates to:
   /// **'© {year} Obité Franck · Développeur mobile Flutter'**
   String copyright(String year);
+
+  /// No description provided for @amountTooHigh.
+  ///
+  /// In fr, this message translates to:
+  /// **'Montant trop élevé : {max} au maximum.'**
+  String amountTooHigh(String max);
+
+  /// No description provided for @depositConfirmTitle.
+  ///
+  /// In fr, this message translates to:
+  /// **'Verser {amount} ?'**
+  String depositConfirmTitle(String amount);
+
+  /// No description provided for @depositConfirmBody.
+  ///
+  /// In fr, this message translates to:
+  /// **'{amount} seront mis de côté pour « {goal} » et comptés dans la catégorie Épargne de ce mois.'**
+  String depositConfirmBody(String amount, String goal);
+
+  /// No description provided for @deposit.
+  ///
+  /// In fr, this message translates to:
+  /// **'Verser'**
+  String get deposit;
+
+  /// No description provided for @depositDoneSnack.
+  ///
+  /// In fr, this message translates to:
+  /// **'{amount} versés sur « {goal} »'**
+  String depositDoneSnack(String amount, String goal);
+
+  /// No description provided for @undo.
+  ///
+  /// In fr, this message translates to:
+  /// **'Annuler'**
+  String get undo;
+
+  /// No description provided for @depositUndoneSnack.
+  ///
+  /// In fr, this message translates to:
+  /// **'Versement annulé'**
+  String get depositUndoneSnack;
+
+  /// No description provided for @goalActionsHint.
+  ///
+  /// In fr, this message translates to:
+  /// **'Touchez pour gérer l’objectif'**
+  String get goalActionsHint;
+
+  /// No description provided for @depositAmount.
+  ///
+  /// In fr, this message translates to:
+  /// **'Verser un montant'**
+  String get depositAmount;
+
+  /// No description provided for @depositAmountSub.
+  ///
+  /// In fr, this message translates to:
+  /// **'Le montant exact de votre choix'**
+  String get depositAmountSub;
+
+  /// No description provided for @depositTo.
+  ///
+  /// In fr, this message translates to:
+  /// **'Verser sur « {goal} »'**
+  String depositTo(String goal);
+
+  /// No description provided for @withdrawAmount.
+  ///
+  /// In fr, this message translates to:
+  /// **'Retirer un montant'**
+  String get withdrawAmount;
+
+  /// No description provided for @withdrawAmountSub.
+  ///
+  /// In fr, this message translates to:
+  /// **'Argent utilisé, ou correction du total épargné'**
+  String get withdrawAmountSub;
+
+  /// No description provided for @withdrawFrom.
+  ///
+  /// In fr, this message translates to:
+  /// **'Retirer de « {goal} »'**
+  String withdrawFrom(String goal);
+
+  /// No description provided for @withdrawMessage.
+  ///
+  /// In fr, this message translates to:
+  /// **'Le total épargné diminue. Vos versements restent dans l’historique : pour annuler un versement fait par erreur, supprimez-le plutôt dans l’Historique.'**
+  String get withdrawMessage;
+
+  /// No description provided for @withdraw.
+  ///
+  /// In fr, this message translates to:
+  /// **'Retirer'**
+  String get withdraw;
+
+  /// No description provided for @withdrawDoneSnack.
+  ///
+  /// In fr, this message translates to:
+  /// **'{amount} retirés de « {goal} »'**
+  String withdrawDoneSnack(String amount, String goal);
+
+  /// No description provided for @editGoal.
+  ///
+  /// In fr, this message translates to:
+  /// **'Modifier l’objectif'**
+  String get editGoal;
+
+  /// No description provided for @editGoalSub.
+  ///
+  /// In fr, this message translates to:
+  /// **'Nom, montant à atteindre, rythme, icône'**
+  String get editGoalSub;
+
+  /// No description provided for @deleteGoal.
+  ///
+  /// In fr, this message translates to:
+  /// **'Supprimer l’objectif'**
+  String get deleteGoal;
+
+  /// No description provided for @deleteGoalSub.
+  ///
+  /// In fr, this message translates to:
+  /// **'Les versements restent dans l’historique'**
+  String get deleteGoalSub;
+
+  /// No description provided for @deleteGoalTitle.
+  ///
+  /// In fr, this message translates to:
+  /// **'Supprimer « {goal} » ?'**
+  String deleteGoalTitle(String goal);
+
+  /// No description provided for @deleteGoalBody.
+  ///
+  /// In fr, this message translates to:
+  /// **'L’objectif disparaît. Ses versements restent dans l’historique et dans la catégorie Épargne.'**
+  String get deleteGoalBody;
+
+  /// No description provided for @delete.
+  ///
+  /// In fr, this message translates to:
+  /// **'Supprimer'**
+  String get delete;
+
+  /// No description provided for @goalDeletedSnack.
+  ///
+  /// In fr, this message translates to:
+  /// **'Objectif « {goal} » supprimé'**
+  String goalDeletedSnack(String goal);
+
+  /// No description provided for @goalSavedSnack.
+  ///
+  /// In fr, this message translates to:
+  /// **'Objectif « {goal} » enregistré'**
+  String goalSavedSnack(String goal);
+
+  /// No description provided for @txDetails.
+  ///
+  /// In fr, this message translates to:
+  /// **'Détail de l’opération'**
+  String get txDetails;
+
+  /// No description provided for @txDepositTo.
+  ///
+  /// In fr, this message translates to:
+  /// **'Versement sur l’objectif « {goal} »'**
+  String txDepositTo(String goal);
+
+  /// No description provided for @txNote.
+  ///
+  /// In fr, this message translates to:
+  /// **'Note : {note}'**
+  String txNote(String note);
+
+  /// No description provided for @deleteTx.
+  ///
+  /// In fr, this message translates to:
+  /// **'Supprimer l’opération'**
+  String get deleteTx;
+
+  /// No description provided for @deleteTxTitle.
+  ///
+  /// In fr, this message translates to:
+  /// **'Supprimer cette opération ?'**
+  String get deleteTxTitle;
+
+  /// No description provided for @deleteTxBody.
+  ///
+  /// In fr, this message translates to:
+  /// **'« {label} » ({amount}) sera retirée de vos comptes, de vos budgets et de vos statistiques.'**
+  String deleteTxBody(String label, String amount);
+
+  /// No description provided for @deleteTxGoalBody.
+  ///
+  /// In fr, this message translates to:
+  /// **'Le total épargné de « {goal} » diminuera aussi de {amount}.'**
+  String deleteTxGoalBody(String goal, String amount);
+
+  /// No description provided for @txDeletedSnack.
+  ///
+  /// In fr, this message translates to:
+  /// **'Opération supprimée'**
+  String get txDeletedSnack;
 }
 
 class _AppLocalizationsDelegate

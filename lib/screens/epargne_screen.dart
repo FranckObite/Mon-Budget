@@ -111,9 +111,11 @@ class EpargneScreen extends StatelessWidget {
                     ),
                     const SizedBox(width: 8),
                     FilledButton(
-                      onPressed: () {
-                        s.contribute(safety, _tipAmount);
-                        s.dismissSavingTip();
+                      onPressed: () async {
+                        if (await _confirmDeposit(context, safety, _tipAmount) && context.mounted) {
+                          s.dismissSavingTip();
+                          _deposit(context, safety, _tipAmount);
+                        }
                       },
                       style: FilledButton.styleFrom(
                         backgroundColor: AppColors.teal,
@@ -154,7 +156,7 @@ class EpargneScreen extends StatelessWidget {
               ],
             ),
           ),
-        for (final g in s.goals) _GoalCard(goal: g, state: s, onAdd: () => s.contribute(g, _quickAmount)),
+        for (final g in s.goals) _GoalCard(goal: g, state: s, onAdd: () => _deposit(context, g, _quickAmount)),
       ],
     );
   }
@@ -190,6 +192,7 @@ class _GoalCard extends StatelessWidget {
     final l = context.l10n;
     return AppCard(
       radius: 22,
+      onTap: () => _showGoalActions(context, goal),
       child: Column(
         children: [
           Row(
@@ -248,33 +251,186 @@ class _GoalCard extends StatelessWidget {
   }
 }
 
+/// Puts [amount] aside for [goal], with « Annuler » in the confirmation
+/// message to take it back right away.
+void _deposit(BuildContext context, SavingsGoal goal, int amount) {
+  final s = AppScope.read(context);
+  final l = context.l10n;
+  final messenger = ScaffoldMessenger.of(context);
+  final t = s.contribute(goal, amount);
+  messenger
+    ..hideCurrentSnackBar()
+    ..showSnackBar(
+      SnackBar(
+        content: Text(l.depositDoneSnack(money(amount), goal.name)),
+        action: SnackBarAction(
+          label: l.undo,
+          textColor: AppColors.heroBar,
+          onPressed: () {
+            s.deleteTransaction(t.id);
+            messenger.showSnackBar(SnackBar(content: Text(l.depositUndoneSnack)));
+          },
+        ),
+      ),
+    );
+}
+
+/// Asks before a suggested deposit (it counts as this month's spending).
+Future<bool> _confirmDeposit(BuildContext context, SavingsGoal goal, int amount) async {
+  final l = context.l10n;
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (context) => AlertDialog(
+      backgroundColor: AppColors.surface,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+      title: Text(l.depositConfirmTitle(money(amount)), style: ts(17, weight: FontWeight.w700)),
+      content: Text(l.depositConfirmBody(money(amount), goal.name), style: ts(14, color: AppColors.slate, height: 1.45)),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(false),
+          child: Text(l.cancel, style: ts(14, weight: FontWeight.w600, color: AppColors.slate)),
+        ),
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(true),
+          child: Text(l.deposit, style: ts(14, weight: FontWeight.w700, color: AppColors.teal)),
+        ),
+      ],
+    ),
+  );
+  return ok == true;
+}
+
+/// What can be done with a goal: deposit an exact amount, withdraw, edit, delete.
+Future<void> _showGoalActions(BuildContext context, SavingsGoal goal) => showModalBottomSheet<void>(
+  context: context,
+  backgroundColor: AppColors.surface,
+  showDragHandle: true,
+  shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+  builder: (sheet) {
+    final s = AppScope.of(sheet);
+    final l = sheet.l10n;
+    Widget action(String icon, String title, String sub, Future<void> Function() onTap, {Color color = AppColors.navy}) => ListTile(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      leading: IconTile(icon: icon, bg: AppColors.background, fg: color, size: 40, radius: 12, iconSize: 18),
+      title: Text(title, style: ts(15, weight: FontWeight.w600, color: color == AppColors.navy ? AppColors.ink : color)),
+      subtitle: Text(sub, style: ts(12, color: AppColors.muted)),
+      onTap: () {
+        Navigator.of(sheet).pop();
+        onTap();
+      },
+    );
+
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(8, 0, 8, 12),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+              child: Row(
+                children: [
+                  IconTile(icon: goal.icon, bg: goal.bg, fg: goal.fg, size: 44, radius: 14, iconSize: 20),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(goal.name, style: ts(17, weight: FontWeight.w800)),
+                        Text(l.goalSavedOf(s.mask(fmt(goal.saved)), money(goal.target)), style: ts(13, color: AppColors.muted, tabular: true)),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            action(AppIcons.plus, l.depositAmount, l.depositAmountSub, () async {
+              final v = await showAmountDialog(context, title: l.depositTo(goal.name), confirmLabel: l.deposit);
+              if (v != null && v > 0 && context.mounted) _deposit(context, goal, v);
+            }),
+            if (goal.saved > 0)
+              action(AppIcons.minusLine, l.withdrawAmount, l.withdrawAmountSub, () async {
+                final messenger = ScaffoldMessenger.of(context);
+                final v = await showAmountDialog(context, title: l.withdrawFrom(goal.name), message: l.withdrawMessage, confirmLabel: l.withdraw, max: goal.saved);
+                if (v == null || v <= 0 || !context.mounted) return;
+                AppScope.read(context).withdraw(goal, v);
+                messenger.showSnackBar(SnackBar(content: Text(l.withdrawDoneSnack(money(v), goal.name))));
+              }),
+            action(AppIcons.pencil, l.editGoal, l.editGoalSub, () => showNewGoalSheet(context, editing: goal)),
+            action(AppIcons.close, l.deleteGoal, l.deleteGoalSub, () async {
+              final messenger = ScaffoldMessenger.of(context);
+              final ok = await showDialog<bool>(
+                context: context,
+                builder: (context) => AlertDialog(
+                  backgroundColor: AppColors.surface,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+                  title: Text(l.deleteGoalTitle(goal.name), style: ts(17, weight: FontWeight.w700)),
+                  content: Text(l.deleteGoalBody, style: ts(14, color: AppColors.slate, height: 1.45)),
+                  actions: [
+                    TextButton(
+                      onPressed: () => Navigator.of(context).pop(false),
+                      child: Text(l.cancel, style: ts(14, weight: FontWeight.w600, color: AppColors.slate)),
+                    ),
+                    TextButton(
+                      onPressed: () => Navigator.of(context).pop(true),
+                      child: Text(l.delete, style: ts(14, weight: FontWeight.w700, color: AppColors.negative)),
+                    ),
+                  ],
+                ),
+              );
+              if (ok != true || !context.mounted) return;
+              AppScope.read(context).deleteGoal(goal.id);
+              messenger.showSnackBar(SnackBar(content: Text(l.goalDeletedSnack(goal.name))));
+            }, color: AppColors.negative),
+          ],
+        ),
+      ),
+    );
+  },
+);
+
 enum _GoalPlan { monthly, dated }
 
-/// Opens the "Nouvel objectif" form.
-Future<void> showNewGoalSheet(BuildContext context) => showModalBottomSheet<void>(
+/// Opens the "Nouvel objectif" form, or the same form to change [editing].
+Future<void> showNewGoalSheet(BuildContext context, {SavingsGoal? editing}) => showModalBottomSheet<void>(
   context: context,
   isScrollControlled: true,
   backgroundColor: AppColors.surface,
   showDragHandle: true,
   shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
-  builder: (_) => const _NewGoalSheet(),
+  builder: (_) => _NewGoalSheet(editing: editing),
 );
 
+/// An amount as typed in a field ("30 000", "12,5").
+String _typed(int? v) => v == null || v == 0 ? '' : '${Money.toMajor(v)}'.replaceAll('.', decimalSeparator);
+
 class _NewGoalSheet extends StatefulWidget {
-  const _NewGoalSheet();
+  const _NewGoalSheet({this.editing});
+
+  /// Goal being changed (null when creating one).
+  final SavingsGoal? editing;
 
   @override
   State<_NewGoalSheet> createState() => _NewGoalSheetState();
 }
 
 class _NewGoalSheetState extends State<_NewGoalSheet> {
-  final _name = TextEditingController();
-  final _target = TextEditingController();
-  final _monthly = TextEditingController();
-  String _style = 'secu';
-  _GoalPlan _plan = _GoalPlan.monthly;
-  int _months = 12;
+  late final SavingsGoal? _g = widget.editing;
+  late final _name = TextEditingController(text: _g?.name ?? '');
+  late final _target = TextEditingController(text: _typed(_g?.target));
+  late final _monthly = TextEditingController(text: _typed(_g?.monthly));
+  late String _style = _g?.style ?? 'secu';
+  late _GoalPlan _plan = _g?.deadline != null ? _GoalPlan.dated : _GoalPlan.monthly;
+  late int _months = _initialMonths();
   String? _error;
+
+  int _initialMonths() {
+    final d = _g?.deadline;
+    if (d == null) return 12;
+    final now = AppScope.read(context).now;
+    return ((d.year - now.year) * 12 + d.month - now.month).clamp(1, 120);
+  }
 
   @override
   void dispose() {
@@ -291,10 +447,17 @@ class _NewGoalSheetState extends State<_NewGoalSheet> {
     if (_name.text.trim().isEmpty) return setState(() => _error = l.goalNameMissing);
     if (target == null || target <= 0) return setState(() => _error = l.goalTargetMissing);
     final s = AppScope.read(context);
-    s.addGoal(name: _name.text, target: target, style: _style, monthly: _plan == _GoalPlan.monthly ? monthly : null, deadline: _plan == _GoalPlan.dated ? DateTime(s.year, s.month + _months) : null);
+    final plannedMonthly = _plan == _GoalPlan.monthly ? monthly : null;
+    final deadline = _plan == _GoalPlan.dated ? DateTime(s.year, s.month + _months) : null;
+    final g = _g;
+    if (g == null) {
+      s.addGoal(name: _name.text, target: target, style: _style, monthly: plannedMonthly, deadline: deadline);
+    } else {
+      s.updateGoal(g.id, name: _name.text, target: target, style: _style, monthly: plannedMonthly, deadline: deadline);
+    }
     final messenger = ScaffoldMessenger.of(context);
     Navigator.of(context).pop();
-    messenger.showSnackBar(SnackBar(content: Text(l.goalCreatedSnack(_name.text.trim()))));
+    messenger.showSnackBar(SnackBar(content: Text(g == null ? l.goalCreatedSnack(_name.text.trim()) : l.goalSavedSnack(_name.text.trim()))));
   }
 
   @override
@@ -319,7 +482,7 @@ class _NewGoalSheetState extends State<_NewGoalSheet> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(l.newGoal, style: ts(20, weight: FontWeight.w800)),
+            Text(_g == null ? l.newGoal : l.editGoal, style: ts(20, weight: FontWeight.w800)),
             const SizedBox(height: 16),
             Row(
               children: [
@@ -398,7 +561,7 @@ class _NewGoalSheetState extends State<_NewGoalSheet> {
               ),
             ],
             const SizedBox(height: 18),
-            PrimaryButton(label: l.createTheGoal, icon: AppIcons.check, onTap: _save),
+            PrimaryButton(label: _g == null ? l.createTheGoal : l.save, icon: AppIcons.check, onTap: _save),
           ],
         ),
       ),

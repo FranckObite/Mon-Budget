@@ -43,6 +43,12 @@ class FakeStore implements RemoteStore {
   @override
   void contribute(SavingsGoal goal, int amount, Transaction t) => writes.add('contribute:${goal.name}:${Money.toMajor(amount)}');
   @override
+  void deleteTransaction(Transaction t, {SavingsGoal? goal}) => writes.add('delete-tx:${t.label}${goal == null ? '' : ':${goal.name}=${Money.toMajor(goal.saved)}'}');
+  @override
+  void updateGoal(SavingsGoal goal) => writes.add('update-goal:${goal.name}=${Money.toMajor(goal.saved)}');
+  @override
+  void deleteGoal(SavingsGoal goal) => writes.add('delete-goal:${goal.name}');
+  @override
   void putSettings(Map<String, Object?> settings) => writes.add('settings');
   @override
   Future<void> sync() async {}
@@ -577,6 +583,157 @@ void main() {
       expect(old.currency, Currencies.xof, reason: 'accounts from before currencies hold FCFA');
       old.onSettings({'currency': 'GNF'});
       expect(old.currency.code, 'GNF');
+    });
+  });
+
+  group('savings goals: undo, withdraw, edit, delete', () {
+    test('a deposit is linked to its goal; deleting it gives the amount back', () {
+      final store = FakeStore();
+      final s = newAccount(store);
+      s.addGoal(name: 'Fonds de sécurité', target: 360000 * u, style: 'secu', monthly: 30000 * u);
+      final g = s.goals.single;
+      final first = s.contribute(g, 25000 * u);
+      s.contribute(g, 10000 * u);
+      expect((g.saved, s.expense), (35000 * u, 35000 * u));
+      expect(s.goalOf(first), g);
+      s.deleteTransaction(first.id);
+      expect((g.saved, s.expense), (10000 * u, 10000 * u));
+      expect(store.writes.last, 'delete-tx:Versement · Fonds de sécurité:Fonds de sécurité=10000');
+    });
+
+    test('deposits made before the link are recognised by their label', () {
+      final store = FakeStore();
+      final s = newAccount(store);
+      s.addGoal(name: 'Fond de Sécurité', target: 360000 * u, style: 'secu');
+      s.goals.single.saved = 35000 * u;
+      store.listener!.onTransactions([
+        Transaction(id: 'old', label: 'Versement · Fond de Sécurité', categoryId: 'epargne', amount: 25000 * u, type: TxType.expense, date: s.now),
+        Transaction(id: 'other', label: 'Tontine', categoryId: 'epargne', amount: 5000 * u, type: TxType.expense, date: s.now),
+      ], fromServer: true);
+      expect(s.goalOf(s.allTransactions.firstWhere((t) => t.id == 'other')), isNull);
+      s.deleteTransaction('old');
+      expect(s.goals.single.saved, 10000 * u);
+    });
+
+    test('withdraw, edit and delete keep the history consistent', () {
+      final store = FakeStore();
+      final s = newAccount(store);
+      s.addGoal(name: 'PC', target: 500000 * u, style: 'pc', monthly: 20000 * u);
+      final g = s.goals.single;
+      s.contribute(g, 50000 * u);
+      s.withdraw(g, 70000 * u);
+      expect(g.saved, 0, reason: 'never below zero');
+      expect(s.expense, 50000 * u, reason: 'a withdrawal records no operation');
+      s.contribute(g, 30000 * u);
+      s.updateGoal(g.id, name: 'Ordinateur', target: 600000 * u, style: 'pc', deadline: DateTime(s.year + 1, s.month));
+      final e = s.goals.single;
+      expect((e.name, e.target, e.saved, e.monthly), ('Ordinateur', 600000 * u, 30000 * u, null));
+      s.deleteGoal(e.id);
+      expect(s.goals, isEmpty);
+      expect(s.allTransactions.length, 2, reason: 'deposits stay in the history');
+      expect(store.writes, containsAllInOrder(['update-goal:PC=0', 'update-goal:Ordinateur=30000', 'delete-goal:Ordinateur']));
+    });
+
+    Future<AppState> pumpSavings(WidgetTester tester) async {
+      tester.view.physicalSize = const Size(390 * 3, 844 * 3);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+      final s = AppState.demo();
+      HomeShell.tab.value = 2;
+      await tester.pumpWidget(MonBudgetApp(state: s, initialRoute: Routes.home));
+      await tester.pumpAndSettle();
+      return s;
+    }
+
+    testWidgets('« + 10 000 » can be undone from the message', (tester) async {
+      final s = await pumpSavings(tester);
+      final g = s.goals.first;
+      final before = (g.saved, s.expense);
+      final add = find.descendant(of: find.ancestor(of: find.text(g.name), matching: find.byType(AppCard)), matching: find.byType(OutlinedButton));
+      await tester.ensureVisible(add);
+      await tester.pumpAndSettle();
+      await tester.tap(add);
+      await tester.pumpAndSettle();
+      expect(g.saved, before.$1 + 10000 * u);
+      await tester.tap(find.text('Annuler'));
+      await tester.pumpAndSettle();
+      expect((g.saved, s.expense), before);
+      expect(find.text('Versement annulé'), findsOneWidget);
+    });
+
+    testWidgets('the suggested deposit asks for confirmation first', (tester) async {
+      final s = await pumpSavings(tester);
+      final tip = find.textContaining('Épargner 25');
+      if (tip.evaluate().isEmpty) return; // no tip with this dataset
+      final before = s.totalSaved;
+      await tester.tap(tip);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Verser 25'), findsOneWidget);
+      await tester.tap(find.text('Annuler').last);
+      await tester.pumpAndSettle();
+      expect(s.totalSaved, before);
+    });
+
+    testWidgets('tapping a goal: withdraw, edit and delete', (tester) async {
+      final s = await pumpSavings(tester);
+      final g = s.goals.first;
+      final saved = g.saved;
+      await tester.ensureVisible(find.text(g.name));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(g.name));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Retirer un montant'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), '5 000');
+      await tester.tap(find.text('Retirer'));
+      await tester.pumpAndSettle();
+      expect(s.goals.first.saved, saved - 5000 * u);
+
+      await tester.ensureVisible(find.text(g.name));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(g.name));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Modifier l’objectif'));
+      await tester.pumpAndSettle();
+      expect(find.text('Modifier l’objectif'), findsOneWidget);
+      await tester.enterText(find.byType(TextField).at(0), 'Fonds de secours');
+      await tester.tap(find.text('Enregistrer'));
+      await tester.pumpAndSettle();
+      expect(s.goals.first.name, 'Fonds de secours');
+      expect(s.goals.first.saved, saved - 5000 * u);
+
+      await tester.ensureVisible(find.text('Fonds de secours'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Fonds de secours'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Supprimer l’objectif'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Supprimer'));
+      await tester.pumpAndSettle();
+      expect(s.goals.map((x) => x.name), isNot(contains('Fonds de secours')));
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('an operation can be deleted from the history, after confirmation', (tester) async {
+      tester.view.physicalSize = const Size(390 * 3, 844 * 3);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+      final s = AppState.demo();
+      await tester.pumpWidget(MonBudgetApp(state: s, initialRoute: Routes.historique));
+      await tester.pumpAndSettle();
+      final count = s.allTransactions.length;
+      final expense = s.expense;
+      await tester.tap(find.text('Taxi compteur'));
+      await tester.pumpAndSettle();
+      expect(find.text('Détail de l’opération'), findsOneWidget);
+      await tester.tap(find.text('Supprimer l’opération'));
+      await tester.pumpAndSettle();
+      expect(find.text('Supprimer cette opération ?'), findsOneWidget);
+      await tester.tap(find.text('Supprimer'));
+      await tester.pumpAndSettle();
+      expect(s.allTransactions.length, count - 1);
+      expect(s.expense, expense - 3000 * u);
+      expect(find.text('Opération supprimée'), findsOneWidget);
     });
   });
 }

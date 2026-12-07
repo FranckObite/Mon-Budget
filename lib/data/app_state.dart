@@ -117,6 +117,14 @@ abstract interface class RemoteStore {
   void putGoal(SavingsGoal goal);
   void putCategory(Category category, {bool isNew = false});
   void contribute(SavingsGoal goal, int amount, Transaction t);
+
+  /// Deletes [t]; when it was a deposit, also saves [goal]'s corrected total.
+  void deleteTransaction(Transaction t, {SavingsGoal? goal});
+
+  /// Saves a changed goal (name, target, plan, look or saved total).
+  void updateGoal(SavingsGoal goal);
+
+  void deleteGoal(SavingsGoal goal);
   void putSettings(Map<String, Object?> settings);
 
   /// Resolves once every local write has reached the server.
@@ -637,12 +645,75 @@ class AppState extends ChangeNotifier implements RemoteListener {
     _remote?.putGoal(g);
   }
 
-  void contribute(SavingsGoal goal, int amount) {
+  /// Puts [amount] aside for [goal]: an expense in « Épargne » linked to the
+  /// goal. Returns it, so the caller can offer to undo it.
+  Transaction contribute(SavingsGoal goal, int amount) {
     goal.saved += amount;
-    final t = Transaction(id: _newId(), label: tr.goalDepositLabel(goal.name), categoryId: 'epargne', amount: amount, type: TxType.expense, date: now, pendingSync: true);
+    final t = Transaction(
+      id: _newId(),
+      label: tr.goalDepositLabel(goal.name),
+      categoryId: 'epargne',
+      amount: amount,
+      type: TxType.expense,
+      date: now,
+      pendingSync: true,
+      goalId: goal.id,
+    );
     _txs.add(t);
     notifyListeners();
     _remote?.contribute(goal, amount, t);
+    return t;
+  }
+
+  SavingsGoal? goal(String id) => _goals.where((g) => g.id == id).firstOrNull;
+
+  /// Goal a deposit was made to. Deposits made before they were linked are
+  /// recognised by their label (« Versement · nom », in either language).
+  SavingsGoal? goalOf(Transaction t) {
+    if (t.categoryId != 'epargne' || !t.isExpense) return null;
+    if (t.goalId != null) return goal(t.goalId!);
+    for (final g in _goals) {
+      if (t.label == 'Versement · ${g.name}' || t.label == 'Deposit · ${g.name}') return g;
+    }
+    return null;
+  }
+
+  /// Removes an operation. A deposit also comes off its goal's saved total.
+  void deleteTransaction(String id) {
+    final i = _txs.indexWhere((t) => t.id == id);
+    if (i < 0) return;
+    final t = _txs.removeAt(i);
+    final g = goalOf(t);
+    if (g != null) g.saved = math.max(0, g.saved - t.amount);
+    notifyListeners();
+    _remote?.deleteTransaction(t, goal: g);
+  }
+
+  /// Changes a goal; its saved total and deposits are kept.
+  void updateGoal(String id, {required String name, required int target, required String style, int? monthly, DateTime? deadline}) {
+    final i = _goals.indexWhere((g) => g.id == id);
+    if (i < 0) return;
+    final g = SavingsGoal(id: id, name: name.trim(), target: target, saved: _goals[i].saved, style: style, monthly: monthly, deadline: deadline);
+    _goals[i] = g;
+    notifyListeners();
+    _remote?.updateGoal(g);
+  }
+
+  /// Takes [amount] out of a goal (money used, or a correction). No operation
+  /// is recorded: the deposits stay in the history as they were.
+  void withdraw(SavingsGoal goal, int amount) {
+    goal.saved = math.max(0, goal.saved - amount);
+    notifyListeners();
+    _remote?.updateGoal(goal);
+  }
+
+  /// Deletes a goal. Its deposits stay in the history (the money was set aside).
+  void deleteGoal(String id) {
+    final i = _goals.indexWhere((g) => g.id == id);
+    if (i < 0) return;
+    final g = _goals.removeAt(i);
+    notifyListeners();
+    _remote?.deleteGoal(g);
   }
 
   // ---- Notifications (spec 3.6) -----------------------------------------

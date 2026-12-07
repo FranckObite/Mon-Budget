@@ -688,3 +688,83 @@ class FieldLabel extends StatelessWidget {
     ),
   );
 }
+
+/// Asks for an amount; resolves to it (0 when the field is left empty), or
+/// null when cancelled.
+Future<int?> showAmountDialog(BuildContext context, {required String title, int initial = 0, String? message, String? confirmLabel, int? max}) =>
+    showDialog<int>(context: context, builder: (_) => AmountDialog(title: title, initial: initial, message: message, confirmLabel: confirmLabel, max: max));
+
+/// Amount entry dialog. It owns its [TextEditingController] so the controller
+/// is disposed only once the dialog has fully closed (after its exit
+/// animation), never while the field is still on screen.
+class AmountDialog extends StatefulWidget {
+  const AmountDialog({super.key, required this.title, required this.initial, this.message, this.confirmLabel, this.max});
+
+  final String title;
+  final int initial;
+
+  /// Optional explanation above the field.
+  final String? message;
+  final String? confirmLabel;
+
+  /// Largest accepted amount (an error is shown above it).
+  final int? max;
+
+  @override
+  State<AmountDialog> createState() => _AmountDialogState();
+}
+
+class _AmountDialogState extends State<AmountDialog> {
+  String? _error;
+  late final _c = TextEditingController(text: widget.initial == 0 ? '' : '${Money.toMajor(widget.initial)}'.replaceAll('.', decimalSeparator));
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  void _done() {
+    final v = parseAmount(_c.text) ?? 0;
+    final max = widget.max;
+    if (max != null && v > max) return setState(() => _error = context.l10n.amountTooHigh(money(max)));
+    Navigator.of(context).pop(v);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      backgroundColor: AppColors.surface,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+      title: Text(widget.title, style: ts(17, weight: FontWeight.w700)),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (widget.message != null) ...[
+            Text(widget.message!, style: ts(14, color: AppColors.slate, height: 1.45)),
+            const SizedBox(height: 12),
+          ],
+          TextField(
+            controller: _c,
+            autofocus: true,
+            keyboardType: TextInputType.numberWithOptions(decimal: AppFormat.currency.decimals > 0),
+            style: ts(18, weight: FontWeight.w700, tabular: true),
+            onSubmitted: (_) => _done(),
+            decoration: fieldDecoration('0', suffixText: AppFormat.currency.symbol).copyWith(errorText: _error),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(context.l10n.cancel, style: ts(14, weight: FontWeight.w600, color: AppColors.slate)),
+        ),
+        TextButton(
+          onPressed: _done,
+          child: Text(widget.confirmLabel ?? context.l10n.validate, style: ts(14, weight: FontWeight.w700, color: AppColors.teal)),
+        ),
+      ],
+    );
+  }
+}

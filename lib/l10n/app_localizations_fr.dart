@@ -1783,4 +1783,137 @@ class AppLocalizationsFr extends AppLocalizations {
   String copyright(String year) {
     return '© $year Obité Franck · Développeur mobile Flutter';
   }
+
+  @override
+  String amountTooHigh(String max) {
+    return 'Montant trop élevé : $max au maximum.';
+  }
+
+  @override
+  String depositConfirmTitle(String amount) {
+    return 'Verser $amount ?';
+  }
+
+  @override
+  String depositConfirmBody(String amount, String goal) {
+    return '$amount seront mis de côté pour « $goal » et comptés dans la catégorie Épargne de ce mois.';
+  }
+
+  @override
+  String get deposit => 'Verser';
+
+  @override
+  String depositDoneSnack(String amount, String goal) {
+    return '$amount versés sur « $goal »';
+  }
+
+  @override
+  String get undo => 'Annuler';
+
+  @override
+  String get depositUndoneSnack => 'Versement annulé';
+
+  @override
+  String get goalActionsHint => 'Touchez pour gérer l’objectif';
+
+  @override
+  String get depositAmount => 'Verser un montant';
+
+  @override
+  String get depositAmountSub => 'Le montant exact de votre choix';
+
+  @override
+  String depositTo(String goal) {
+    return 'Verser sur « $goal »';
+  }
+
+  @override
+  String get withdrawAmount => 'Retirer un montant';
+
+  @override
+  String get withdrawAmountSub =>
+      'Argent utilisé, ou correction du total épargné';
+
+  @override
+  String withdrawFrom(String goal) {
+    return 'Retirer de « $goal »';
+  }
+
+  @override
+  String get withdrawMessage =>
+      'Le total épargné diminue. Vos versements restent dans l’historique : pour annuler un versement fait par erreur, supprimez-le plutôt dans l’Historique.';
+
+  @override
+  String get withdraw => 'Retirer';
+
+  @override
+  String withdrawDoneSnack(String amount, String goal) {
+    return '$amount retirés de « $goal »';
+  }
+
+  @override
+  String get editGoal => 'Modifier l’objectif';
+
+  @override
+  String get editGoalSub => 'Nom, montant à atteindre, rythme, icône';
+
+  @override
+  String get deleteGoal => 'Supprimer l’objectif';
+
+  @override
+  String get deleteGoalSub => 'Les versements restent dans l’historique';
+
+  @override
+  String deleteGoalTitle(String goal) {
+    return 'Supprimer « $goal » ?';
+  }
+
+  @override
+  String get deleteGoalBody =>
+      'L’objectif disparaît. Ses versements restent dans l’historique et dans la catégorie Épargne.';
+
+  @override
+  String get delete => 'Supprimer';
+
+  @override
+  String goalDeletedSnack(String goal) {
+    return 'Objectif « $goal » supprimé';
+  }
+
+  @override
+  String goalSavedSnack(String goal) {
+    return 'Objectif « $goal » enregistré';
+  }
+
+  @override
+  String get txDetails => 'Détail de l’opération';
+
+  @override
+  String txDepositTo(String goal) {
+    return 'Versement sur l’objectif « $goal »';
+  }
+
+  @override
+  String txNote(String note) {
+    return 'Note : $note';
+  }
+
+  @override
+  String get deleteTx => 'Supprimer l’opération';
+
+  @override
+  String get deleteTxTitle => 'Supprimer cette opération ?';
+
+  @override
+  String deleteTxBody(String label, String amount) {
+    return '« $label » ($amount) sera retirée de vos comptes, de vos budgets et de vos statistiques.';
+  }
+
+  @override
+  String deleteTxGoalBody(String goal, String amount) {
+    return 'Le total épargné de « $goal » diminuera aussi de $amount.';
+  }
+
+  @override
+  String get txDeletedSnack => 'Opération supprimée';
 }

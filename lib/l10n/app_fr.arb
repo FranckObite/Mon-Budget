@@ -1432,5 +1432,152 @@
         "type": "String"
       }
     }
-  }
+  },
+  "amountTooHigh": "Montant trop élevé : {max} au maximum.",
+  "@amountTooHigh": {
+    "placeholders": {
+      "max": {
+        "type": "String"
+      }
+    }
+  },
+  "depositConfirmTitle": "Verser {amount} ?",
+  "@depositConfirmTitle": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "depositConfirmBody": "{amount} seront mis de côté pour « {goal} » et comptés dans la catégorie Épargne de ce mois.",
+  "@depositConfirmBody": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "goal": {
+        "type": "String"
+      }
+    }
+  },
+  "deposit": "Verser",
+  "depositDoneSnack": "{amount} versés sur « {goal} »",
+  "@depositDoneSnack": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "goal": {
+        "type": "String"
+      }
+    }
+  },
+  "undo": "Annuler",
+  "depositUndoneSnack": "Versement annulé",
+  "goalActionsHint": "Touchez pour gérer l’objectif",
+  "depositAmount": "Verser un montant",
+  "depositAmountSub": "Le montant exact de votre choix",
+  "depositTo": "Verser sur « {goal} »",
+  "@depositTo": {
+    "placeholders": {
+      "goal": {
+        "type": "String"
+      }
+    }
+  },
+  "withdrawAmount": "Retirer un montant",
+  "withdrawAmountSub": "Argent utilisé, ou correction du total épargné",
+  "withdrawFrom": "Retirer de « {goal} »",
+  "@withdrawFrom": {
+    "placeholders": {
+      "goal": {
+        "type": "String"
+      }
+    }
+  },
+  "withdrawMessage": "Le total épargné diminue. Vos versements restent dans l’historique : pour annuler un versement fait par erreur, supprimez-le plutôt dans l’Historique.",
+  "withdraw": "Retirer",
+  "withdrawDoneSnack": "{amount} retirés de « {goal} »",
+  "@withdrawDoneSnack": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "goal": {
+        "type": "String"
+      }
+    }
+  },
+  "editGoal": "Modifier l’objectif",
+  "editGoalSub": "Nom, montant à atteindre, rythme, icône",
+  "deleteGoal": "Supprimer l’objectif",
+  "deleteGoalSub": "Les versements restent dans l’historique",
+  "deleteGoalTitle": "Supprimer « {goal} » ?",
+  "@deleteGoalTitle": {
+    "placeholders": {
+      "goal": {
+        "type": "String"
+      }
+    }
+  },
+  "deleteGoalBody": "L’objectif disparaît. Ses versements restent dans l’historique et dans la catégorie Épargne.",
+  "delete": "Supprimer",
+  "goalDeletedSnack": "Objectif « {goal} » supprimé",
+  "@goalDeletedSnack": {
+    "placeholders": {
+      "goal": {
+        "type": "String"
+      }
+    }
+  },
+  "goalSavedSnack": "Objectif « {goal} » enregistré",
+  "@goalSavedSnack": {
+    "placeholders": {
+      "goal": {
+        "type": "String"
+      }
+    }
+  },
+  "txDetails": "Détail de l’opération",
+  "txDepositTo": "Versement sur l’objectif « {goal} »",
+  "@txDepositTo": {
+    "placeholders": {
+      "goal": {
+        "type": "String"
+      }
+    }
+  },
+  "txNote": "Note : {note}",
+  "@txNote": {
+    "placeholders": {
+      "note": {
+        "type": "String"
+      }
+    }
+  },
+  "deleteTx": "Supprimer l’opération",
+  "deleteTxTitle": "Supprimer cette opération ?",
+  "deleteTxBody": "« {label} » ({amount}) sera retirée de vos comptes, de vos budgets et de vos statistiques.",
+  "@deleteTxBody": {
+    "placeholders": {
+      "label": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "deleteTxGoalBody": "Le total épargné de « {goal} » diminuera aussi de {amount}.",
+  "@deleteTxGoalBody": {
+    "placeholders": {
+      "goal": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "txDeletedSnack": "Opération supprimée"
 }

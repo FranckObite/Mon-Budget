@@ -1775,4 +1775,137 @@ class AppLocalizationsEn extends AppLocalizations {
   String copyright(String year) {
     return '© $year Obité Franck · Flutter mobile developer';
   }
+
+  @override
+  String amountTooHigh(String max) {
+    return 'Amount too high: $max at most.';
+  }
+
+  @override
+  String depositConfirmTitle(String amount) {
+    return 'Deposit $amount?';
+  }
+
+  @override
+  String depositConfirmBody(String amount, String goal) {
+    return '$amount will be set aside for “$goal” and counted in this month’s Savings category.';
+  }
+
+  @override
+  String get deposit => 'Deposit';
+
+  @override
+  String depositDoneSnack(String amount, String goal) {
+    return '$amount deposited to “$goal”';
+  }
+
+  @override
+  String get undo => 'Undo';
+
+  @override
+  String get depositUndoneSnack => 'Deposit undone';
+
+  @override
+  String get goalActionsHint => 'Tap to manage the goal';
+
+  @override
+  String get depositAmount => 'Deposit an amount';
+
+  @override
+  String get depositAmountSub => 'The exact amount you choose';
+
+  @override
+  String depositTo(String goal) {
+    return 'Deposit to “$goal”';
+  }
+
+  @override
+  String get withdrawAmount => 'Withdraw an amount';
+
+  @override
+  String get withdrawAmountSub =>
+      'Money used, or a correction of the saved total';
+
+  @override
+  String withdrawFrom(String goal) {
+    return 'Withdraw from “$goal”';
+  }
+
+  @override
+  String get withdrawMessage =>
+      'The saved total goes down. Your deposits stay in the history: to cancel a deposit made by mistake, delete it in History instead.';
+
+  @override
+  String get withdraw => 'Withdraw';
+
+  @override
+  String withdrawDoneSnack(String amount, String goal) {
+    return '$amount withdrawn from “$goal”';
+  }
+
+  @override
+  String get editGoal => 'Edit goal';
+
+  @override
+  String get editGoalSub => 'Name, target amount, pace, icon';
+
+  @override
+  String get deleteGoal => 'Delete goal';
+
+  @override
+  String get deleteGoalSub => 'Deposits stay in the history';
+
+  @override
+  String deleteGoalTitle(String goal) {
+    return 'Delete “$goal”?';
+  }
+
+  @override
+  String get deleteGoalBody =>
+      'The goal disappears. Its deposits stay in the history and in the Savings category.';
+
+  @override
+  String get delete => 'Delete';
+
+  @override
+  String goalDeletedSnack(String goal) {
+    return 'Goal “$goal” deleted';
+  }
+
+  @override
+  String goalSavedSnack(String goal) {
+    return 'Goal “$goal” saved';
+  }
+
+  @override
+  String get txDetails => 'Transaction details';
+
+  @override
+  String txDepositTo(String goal) {
+    return 'Deposit to the “$goal” goal';
+  }
+
+  @override
+  String txNote(String note) {
+    return 'Note: $note';
+  }
+
+  @override
+  String get deleteTx => 'Delete transaction';
+
+  @override
+  String get deleteTxTitle => 'Delete this transaction?';
+
+  @override
+  String deleteTxBody(String label, String amount) {
+    return '“$label” ($amount) will be removed from your accounts, budgets and statistics.';
+  }
+
+  @override
+  String deleteTxGoalBody(String goal, String amount) {
+    return 'The saved total of “$goal” will also go down by $amount.';
+  }
+
+  @override
+  String get txDeletedSnack => 'Transaction deleted';
 }
