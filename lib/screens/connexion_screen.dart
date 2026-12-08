@@ -10,10 +10,10 @@ import '../l10n/l10n.dart';
 import '../widgets/app_logo.dart';
 import '../widgets/common.dart';
 
-/// 6 · Connexion, étape 1 — the choice: Google or e-mail (one decision per
-/// screen, in the spirit of the onboarding).
+/// 6 · Connexion — sign in right away (e-mail + password), or with Google.
+/// Creating an account opens [EmailAuthScreen].
 ///
-/// In demo mode (no [AuthService]) Google opens the app directly.
+/// In demo mode (no [AuthService]) both buttons open the app directly.
 class ConnexionScreen extends StatefulWidget {
   const ConnexionScreen({super.key});
 
@@ -21,15 +21,14 @@ class ConnexionScreen extends StatefulWidget {
   State<ConnexionScreen> createState() => _ConnexionScreenState();
 }
 
-class _ConnexionScreenState extends State<ConnexionScreen> {
-  bool _busy = false;
-  String? _error;
+class _ConnexionScreenState extends State<ConnexionScreen> with _EmailForm {
+  bool _googleBusy = false;
 
   Future<void> _google() async {
     final auth = AppScope.read(context).auth;
     if (auth == null) return _enterApp(context);
     setState(() {
-      _busy = true;
+      _googleBusy = true;
       _error = null;
     });
     try {
@@ -38,90 +37,98 @@ class _ConnexionScreenState extends State<ConnexionScreen> {
     } on AuthFailure catch (e) {
       if (mounted) setState(() => _error = e.message);
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) setState(() => _googleBusy = false);
     }
   }
 
-  void _email({required bool signUp}) => Navigator.of(context).pushNamed(Routes.connexionEmail, arguments: signUp);
-
   @override
   Widget build(BuildContext context) {
+    final l = context.l10n;
+    final busy = _busy || _googleBusy;
     return Scaffold(
       body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Expanded(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Flexible(
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
+        child: CustomScrollView(
+          slivers: [
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
+              sliver: SliverFillRemaining(
+                hasScrollBody: false,
+                child: AutofillGroup(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Center(
                         child: Container(
-                          width: 220,
-                          height: 220,
+                          width: 112,
+                          height: 112,
                           alignment: Alignment.center,
                           decoration: const BoxDecoration(color: AppColors.tealSoft, shape: BoxShape.circle),
-                          child: const AppLogo(size: 96),
+                          child: const AppLogo(size: 52),
                         ),
                       ),
-                    ),
-                    const SizedBox(height: 22),
-                    Text('Mon Budget', textAlign: TextAlign.center, style: ts(30, weight: FontWeight.w800, letterSpacing: -0.6)),
-                    const SizedBox(height: 8),
-                    Text(context.l10n.tagline, textAlign: TextAlign.center, style: ts(16, color: AppColors.slate)),
-                  ],
+                      const SizedBox(height: 14),
+                      Text('Mon Budget', textAlign: TextAlign.center, style: ts(26, weight: FontWeight.w800, letterSpacing: -0.5)),
+                      const SizedBox(height: 4),
+                      Text(l.tagline, textAlign: TextAlign.center, style: ts(15, color: AppColors.slate)),
+                      const SizedBox(height: 28),
+                      _emailField(),
+                      const SizedBox(height: 14),
+                      _passwordLabel(forgot: true),
+                      _passwordField(signUp: false),
+                      if (_error != null) ...[
+                        const SizedBox(height: 10),
+                        Text(_error!, style: ts(12, weight: FontWeight.w600, color: AppColors.negative)),
+                      ],
+                      const SizedBox(height: 18),
+                      PrimaryButton(
+                        label: l.signIn,
+                        leading: _busy ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2.2, color: Colors.white)) : null,
+                        onTap: busy ? null : () => _submit(signUp: false),
+                      ),
+                      const SizedBox(height: 16),
+                      Row(
+                        children: [
+                          const Expanded(child: Divider(color: AppColors.border)),
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 12),
+                            child: Text(l.orSeparator, style: ts(13, color: AppColors.muted)),
+                          ),
+                          const Expanded(child: Divider(color: AppColors.border)),
+                        ],
+                      ),
+                      const SizedBox(height: 16),
+                      PrimaryButton(
+                        label: l.continueGoogle,
+                        leading: _googleBusy ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2.2, color: AppColors.navy)) : SvgPicture.string(googleLogoSvg, width: 20, height: 20),
+                        outlined: true,
+                        fg: AppColors.navy,
+                        onTap: busy ? null : _google,
+                      ),
+                      const Spacer(),
+                      const SizedBox(height: 8),
+                      _SwitchLine(text: l.noAccountYet, link: l.createAnAccount, onTap: busy ? null : () => Navigator.of(context).pushNamed(Routes.connexionEmail, arguments: true)),
+                    ],
+                  ),
                 ),
               ),
-              if (_error != null) ...[
-                Text(_error!, textAlign: TextAlign.center, style: ts(12, weight: FontWeight.w600, color: AppColors.negative)),
-                const SizedBox(height: 10),
-              ],
-              PrimaryButton(
-                label: context.l10n.continueGoogle,
-                leading: _busy ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2.2, color: AppColors.navy)) : SvgPicture.string(googleLogoSvg, width: 20, height: 20),
-                outlined: true,
-                fg: AppColors.navy,
-                onTap: _busy ? null : _google,
-              ),
-              const SizedBox(height: 12),
-              PrimaryButton(label: context.l10n.continueEmail, onTap: _busy ? null : () => _email(signUp: true)),
-              const SizedBox(height: 8),
-              _SwitchLine(text: context.l10n.haveAccount, link: context.l10n.signIn, onTap: _busy ? null : () => _email(signUp: false)),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
   }
 }
 
-/// 6 · Connexion, étape 2 — e-mail form, in sign-up or sign-in mode.
-class EmailAuthScreen extends StatefulWidget {
-  const EmailAuthScreen({super.key, this.signUp = true});
-
-  /// Opens on the sign-up form (false: sign-in).
-  final bool signUp;
-
-  @override
-  State<EmailAuthScreen> createState() => _EmailAuthScreenState();
-}
-
-class _EmailAuthScreenState extends State<EmailAuthScreen> {
-  final _name = TextEditingController();
+/// E-mail form shared by both screens: fields, submit and password reset.
+mixin _EmailForm<T extends StatefulWidget> on State<T> {
   final _email = TextEditingController();
   final _pw = TextEditingController();
-  late bool _signUp = widget.signUp;
   bool _showPw = false;
   bool _busy = false;
   String? _error;
 
   @override
   void dispose() {
-    _name.dispose();
     _email.dispose();
     _pw.dispose();
     super.dispose();
@@ -129,14 +136,16 @@ class _EmailAuthScreenState extends State<EmailAuthScreen> {
 
   AuthService? get _auth => AppScope.read(context).auth;
 
-  Future<void> _submit() async {
+  /// Signs in (or up, with [name]); opens the app once done.
+  Future<void> _submit({required bool signUp, String name = ''}) async {
+    final l = context.l10n;
     final email = _email.text.trim();
-    if ((_signUp && _name.text.trim().isEmpty) || email.isEmpty || _pw.text.isEmpty) {
-      setState(() => _error = _signUp ? context.l10n.fillSignUp : context.l10n.fillSignIn);
+    if ((signUp && name.trim().isEmpty) || email.isEmpty || _pw.text.isEmpty) {
+      setState(() => _error = signUp ? l.fillSignUp : l.fillSignIn);
       return;
     }
-    if (_signUp && _pw.text.length < 6) {
-      setState(() => _error = context.l10n.passwordTooShort);
+    if (signUp && _pw.text.length < 6) {
+      setState(() => _error = l.passwordTooShort);
       return;
     }
     final auth = _auth;
@@ -147,8 +156,8 @@ class _EmailAuthScreenState extends State<EmailAuthScreen> {
       _error = null;
     });
     try {
-      if (_signUp) {
-        await auth.signUp(name: _name.text, email: email, password: _pw.text);
+      if (signUp) {
+        await auth.signUp(name: name, email: email, password: _pw.text);
       } else {
         await auth.signIn(email: email, password: _pw.text);
       }
@@ -184,6 +193,94 @@ class _EmailAuthScreenState extends State<EmailAuthScreen> {
     enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: AppColors.border)),
     focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: AppColors.teal, width: 1.5)),
   );
+
+  Widget _emailField() => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      FieldLabel(context.l10n.email),
+      TextField(
+        controller: _email,
+        style: ts(16),
+        keyboardType: TextInputType.emailAddress,
+        autocorrect: false,
+        autofillHints: const [AutofillHints.email],
+        textInputAction: TextInputAction.next,
+        decoration: _decoration(context.l10n.emailHint),
+      ),
+    ],
+  );
+
+  Widget _passwordLabel({required bool forgot}) => Row(
+    crossAxisAlignment: CrossAxisAlignment.end,
+    children: [
+      Expanded(child: FieldLabel(context.l10n.password)),
+      if (forgot)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 2),
+          child: InkWell(
+            onTap: _busy ? null : _forgot,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: Text(context.l10n.forgot, style: ts(13, weight: FontWeight.w600, color: AppColors.teal)),
+            ),
+          ),
+        ),
+    ],
+  );
+
+  Widget _passwordField({required bool signUp, VoidCallback? onSubmitted}) => TextField(
+    controller: _pw,
+    style: ts(16),
+    obscureText: !_showPw,
+    autofillHints: [signUp ? AutofillHints.newPassword : AutofillHints.password],
+    onSubmitted: (_) => onSubmitted != null ? onSubmitted() : _submit(signUp: signUp),
+    decoration: _decoration(
+      signUp ? context.l10n.passwordHintNew : context.l10n.passwordHint,
+      suffix: IconButton(
+        tooltip: _showPw ? context.l10n.hidePassword : context.l10n.showPassword,
+        onPressed: () => setState(() => _showPw = !_showPw),
+        icon: const AppIcon(AppIcons.eye, size: 20, color: AppColors.muted),
+      ),
+    ),
+  );
+}
+
+/// 6 · Connexion, étape 2 — e-mail form, in sign-up or sign-in mode.
+class EmailAuthScreen extends StatefulWidget {
+  const EmailAuthScreen({super.key, this.signUp = true});
+
+  /// Opens on the sign-up form (false: sign-in).
+  final bool signUp;
+
+  @override
+  State<EmailAuthScreen> createState() => _EmailAuthScreenState();
+}
+
+class _EmailAuthScreenState extends State<EmailAuthScreen> with _EmailForm {
+  final _name = TextEditingController();
+  late bool _signUp = widget.signUp;
+
+  @override
+  void dispose() {
+    _name.dispose();
+    super.dispose();
+  }
+
+  void _submitForm() => _submit(signUp: _signUp, name: _name.text);
+
+  /// From sign-up, « Se connecter » goes back to the sign-in screen when it is
+  /// underneath; otherwise the form switches mode.
+  void _switchMode() {
+    final navigator = Navigator.of(context);
+    if (_signUp && navigator.canPop()) {
+      navigator.pop();
+      return;
+    }
+    setState(() {
+      _signUp = !_signUp;
+      _error = null;
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -232,49 +329,10 @@ class _EmailAuthScreenState extends State<EmailAuthScreen> {
                           ),
                           const SizedBox(height: 16),
                         ],
-                        FieldLabel(context.l10n.email),
-                        TextField(
-                          controller: _email,
-                          style: ts(16),
-                          keyboardType: TextInputType.emailAddress,
-                          autocorrect: false,
-                          autofillHints: const [AutofillHints.email],
-                          textInputAction: TextInputAction.next,
-                          decoration: _decoration(context.l10n.emailHint),
-                        ),
+                        _emailField(),
                         const SizedBox(height: 16),
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.end,
-                          children: [
-                            Expanded(child: FieldLabel(context.l10n.password)),
-                            if (!_signUp)
-                              Padding(
-                                padding: const EdgeInsets.only(bottom: 2),
-                                child: InkWell(
-                                  onTap: _busy ? null : _forgot,
-                                  child: Padding(
-                                    padding: const EdgeInsets.symmetric(vertical: 4),
-                                    child: Text(context.l10n.forgot, style: ts(13, weight: FontWeight.w600, color: AppColors.teal)),
-                                  ),
-                                ),
-                              ),
-                          ],
-                        ),
-                        TextField(
-                          controller: _pw,
-                          style: ts(16),
-                          obscureText: !_showPw,
-                          autofillHints: [_signUp ? AutofillHints.newPassword : AutofillHints.password],
-                          onSubmitted: (_) => _submit(),
-                          decoration: _decoration(
-                            _signUp ? context.l10n.passwordHintNew : context.l10n.passwordHint,
-                            suffix: IconButton(
-                              tooltip: _showPw ? context.l10n.hidePassword : context.l10n.showPassword,
-                              onPressed: () => setState(() => _showPw = !_showPw),
-                              icon: const AppIcon(AppIcons.eye, size: 20, color: AppColors.muted),
-                            ),
-                          ),
-                        ),
+                        _passwordLabel(forgot: !_signUp),
+                        _passwordField(signUp: _signUp, onSubmitted: _submitForm),
                         if (_error != null) ...[
                           const SizedBox(height: 10),
                           Text(_error!, style: ts(12, weight: FontWeight.w600, color: AppColors.negative)),
@@ -287,18 +345,13 @@ class _EmailAuthScreenState extends State<EmailAuthScreen> {
               PrimaryButton(
                 label: _signUp ? context.l10n.createMyAccount : context.l10n.signIn,
                 leading: _busy ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2.2, color: Colors.white)) : null,
-                onTap: _busy ? null : _submit,
+                onTap: _busy ? null : _submitForm,
               ),
               const SizedBox(height: 8),
               _SwitchLine(
                 text: _signUp ? context.l10n.haveAccount : context.l10n.noAccountYet,
                 link: _signUp ? context.l10n.signIn : context.l10n.createAnAccount,
-                onTap: _busy
-                    ? null
-                    : () => setState(() {
-                        _signUp = !_signUp;
-                        _error = null;
-                      }),
+                onTap: _busy ? null : _switchMode,
               ),
             ],
           ),

@@ -11,10 +11,13 @@ import '../widgets/common.dart';
 
 /// 2 · Nouvelle opération — saisie rapide, fonctionne hors connexion.
 class AjoutScreen extends StatefulWidget {
-  const AjoutScreen({super.key, this.initialType = TxType.expense});
+  const AjoutScreen({super.key, this.initialType = TxType.expense, this.editing});
 
   /// Tab shown on opening: the home cards open it on Revenu or Dépense.
   final TxType initialType;
+
+  /// Operation being corrected (null for a new one): the form opens filled in.
+  final Transaction? editing;
 
   @override
   State<AjoutScreen> createState() => _AjoutScreenState();
@@ -23,12 +26,46 @@ class AjoutScreen extends StatefulWidget {
 enum _DateChoice { today, yesterday, other }
 
 class _AjoutScreenState extends State<AjoutScreen> {
-  late TxType _type = widget.initialType;
-  String _amount = '';
-  late String _cat = _type == TxType.expense ? 'alim' : 'salaire';
+  late TxType _type = widget.editing?.type ?? widget.initialType;
+  late String _amount = widget.editing == null ? '' : Money.toMajor(widget.editing!.amount).toString();
+  late String _cat = widget.editing?.categoryId ?? (_type == TxType.expense ? 'alim' : 'salaire');
   _DateChoice _date = _DateChoice.today;
   DateTime? _otherDate;
-  final _note = TextEditingController();
+
+  /// When correcting an operation, its date is kept unless the user changes it.
+  bool _dateTouched = false;
+  late final _note = TextEditingController(text: _initialNote());
+
+  /// The note of the corrected operation; its label when it only has one
+  /// (older entries), unless that label is just the category name.
+  String _initialNote() {
+    final t = widget.editing;
+    if (t == null) return '';
+    if (t.note.isNotEmpty) return t.note;
+    return t.label == AppScope.read(context).category(t.categoryId).name ? '' : t.label;
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    final t = widget.editing;
+    if (t == null) return;
+    final now = AppScope.read(context).now;
+    final day = dayOnly(t.date);
+    if (day == dayOnly(now)) {
+      _date = _DateChoice.today;
+    } else if (day == dayOnly(now).subtract(const Duration(days: 1))) {
+      _date = _DateChoice.yesterday;
+    } else {
+      _date = _DateChoice.other;
+      _otherDate = day;
+    }
+  }
+
+  void _chooseDate(_DateChoice d) => setState(() {
+    _date = d;
+    _dateTouched = true;
+  });
 
   @override
   void dispose() {
@@ -89,22 +126,31 @@ class _AjoutScreenState extends State<AjoutScreen> {
       setState(() {
         _otherDate = picked;
         _date = _DateChoice.other;
+        _dateTouched = true;
       });
     }
   }
 
   void _save(AppState s) {
     final today = dayOnly(s.now);
-    final (date, hasTime) = switch (_date) {
-      _DateChoice.today => (s.now, true),
-      _DateChoice.yesterday => (today.subtract(const Duration(days: 1)).add(const Duration(hours: 12)), false),
-      _DateChoice.other => (_otherDate!.add(const Duration(hours: 12)), false),
-    };
-    s.addTransaction(type: _type, categoryId: _cat, amount: _value, date: date, hasTime: hasTime, note: _note.text);
+    final editing = widget.editing;
+    final (date, hasTime) = editing != null && !_dateTouched
+        ? (editing.date, editing.hasTime)
+        : switch (_date) {
+            _DateChoice.today => (s.now, true),
+            _DateChoice.yesterday => (today.subtract(const Duration(days: 1)).add(const Duration(hours: 12)), false),
+            _DateChoice.other => (_otherDate!.add(const Duration(hours: 12)), false),
+          };
+    if (editing != null) {
+      s.updateTransaction(editing.id, type: _type, categoryId: _cat, amount: _value, date: date, hasTime: hasTime, note: _note.text);
+    } else {
+      s.addTransaction(type: _type, categoryId: _cat, amount: _value, date: date, hasTime: hasTime, note: _note.text);
+    }
     final messenger = ScaffoldMessenger.of(context);
     final l = context.l10n;
-    Navigator.of(context).pop();
-    messenger.showSnackBar(SnackBar(content: Text(_isExpense ? l.savedExpenseSnack(money(_value)) : l.savedIncomeSnack(money(_value)))));
+    Navigator.of(context).pop(true);
+    final text = editing != null ? l.txUpdatedSnack : (_isExpense ? l.savedExpenseSnack(money(_value)) : l.savedIncomeSnack(money(_value)));
+    messenger.showSnackBar(SnackBar(content: Text(text)));
   }
 
   (String, Color, Color) _hint(AppState s) {
@@ -114,10 +160,14 @@ class _AjoutScreenState extends State<AjoutScreen> {
     const red = (Color(0xFFFDE8E4), Color(0xFF9B1C14));
     if (!_isExpense) return (l.hintIncome, AppColors.positiveBg, const Color(0xFF0B5E49));
     final b = s.budgets.firstWhere((b) => b.category.id == _cat);
-    final after = b.spent + _value;
+    // When correcting an expense of this month, its old amount is already counted.
+    final old = widget.editing;
+    final counted = old != null && old.isExpense && old.categoryId == _cat && old.date.year == s.year && old.date.month == s.month ? old.amount : 0;
+    final spent = b.spent - counted;
+    final after = spent + _value;
     final left = b.cap - after;
-    if (b.cap > 0 && b.spent >= b.cap) {
-      final txt = b.spent > b.cap ? l.hintAlreadyOver(money(b.spent - b.cap)) : l.hintReached;
+    if (b.cap > 0 && spent >= b.cap) {
+      final txt = spent > b.cap ? l.hintAlreadyOver(money(spent - b.cap)) : l.hintReached;
       return (txt, red.$1, red.$2);
     }
     if (after > b.cap) return (l.hintWillExceed(money(after - b.cap)), red.$1, red.$2);
@@ -135,49 +185,60 @@ class _AjoutScreenState extends State<AjoutScreen> {
     final (hint, hintBg, hintFg) = _hint(s);
     final l = context.l10n;
     final decimals = AppFormat.currency.decimals > 0;
+    final editing = widget.editing != null;
     return Scaffold(
       backgroundColor: AppColors.surface,
       body: SafeArea(
-        child: LayoutBuilder(
-          builder: (context, box) {
-            return SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
-              child: ConstrainedBox(
-                constraints: BoxConstraints(minHeight: box.maxHeight - 24),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            // Fixed part: the typed amount stays in sight while scrolling to the keypad.
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  BackHeader(title: editing ? l.editTx : l.newTransaction, closeIcon: true, backBg: AppColors.background),
+                  const SizedBox(height: 14),
+                  Segmented<TxType>(items: [(TxType.expense, l.expense), (TxType.income, l.income)], value: _type, selectedColor: accent, onChanged: _setType),
+                  const SizedBox(height: 14),
+                  SizedBox(
+                    height: 78,
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Semantics(
+                            liveRegion: true,
+                            child: Amount('${_isExpense ? minus : '+'}$_display', size: 40, unitSize: 20, color: _isExpense ? AppColors.ink : AppColors.positive, letterSpacing: -1.2),
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                          decoration: BoxDecoration(color: hintBg, borderRadius: BorderRadius.circular(999)),
+                          child: Text(
+                            hint,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: ts(12, weight: FontWeight.w600, color: hintFg, tabular: true),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const Divider(height: 1, thickness: 1, color: AppColors.border),
+            Expanded(
+              child: SingleChildScrollView(
+                key: const Key('ajout-scroll'),
+                padding: const EdgeInsets.fromLTRB(20, 14, 20, 16),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    BackHeader(title: l.newTransaction, closeIcon: true, backBg: AppColors.background),
-                    const SizedBox(height: 14),
-                    Segmented<TxType>(items: [(TxType.expense, l.expense), (TxType.income, l.income)], value: _type, selectedColor: accent, onChanged: _setType),
-                    const SizedBox(height: 14),
-                    SizedBox(
-                      height: 78,
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: Semantics(
-                              liveRegion: true,
-                              child: Amount('${_isExpense ? minus : '+'}$_display', size: 40, unitSize: 20, color: _isExpense ? AppColors.ink : AppColors.positive, letterSpacing: -1.2),
-                            ),
-                          ),
-                          const SizedBox(height: 6),
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                            decoration: BoxDecoration(color: hintBg, borderRadius: BorderRadius.circular(999)),
-                            child: Text(
-                              hint,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: ts(12, weight: FontWeight.w600, color: hintFg, tabular: true),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 14),
                     GridView.count(
                       crossAxisCount: _isExpense ? 4 : 3,
                       shrinkWrap: true,
@@ -198,9 +259,9 @@ class _AjoutScreenState extends State<AjoutScreen> {
                     const SizedBox(height: 14),
                     Row(
                       children: [
-                        PillChip(label: l.today, selected: _date == _DateChoice.today, radius: 12, activeColor: accent, onTap: () => setState(() => _date = _DateChoice.today)),
+                        PillChip(label: l.today, selected: _date == _DateChoice.today, radius: 12, activeColor: accent, onTap: () => _chooseDate(_DateChoice.today)),
                         const SizedBox(width: 8),
-                        PillChip(label: l.yesterday, selected: _date == _DateChoice.yesterday, radius: 12, activeColor: accent, onTap: () => setState(() => _date = _DateChoice.yesterday)),
+                        PillChip(label: l.yesterday, selected: _date == _DateChoice.yesterday, radius: 12, activeColor: accent, onTap: () => _chooseDate(_DateChoice.yesterday)),
                         const SizedBox(width: 8),
                         if (_date == _DateChoice.other && _otherDate != null)
                           PillChip(label: dayMonth(_otherDate!), selected: true, radius: 12, activeColor: accent, onTap: () => _pickDate(s))
@@ -275,7 +336,9 @@ class _AjoutScreenState extends State<AjoutScreen> {
                                 onTap: () => _press(k),
                                 onLongPress: k == 'back' ? () => setState(() => _amount = '') : null,
                                 child: Center(
-                                  child: k == 'back' ? const AppIcon(AppIcons.backspace, size: 24, color: AppColors.ink) : Text(k == 'dec' ? decimalSeparator : k, style: ts(22, weight: FontWeight.w600, tabular: true)),
+                                  child: k == 'back'
+                                      ? const AppIcon(AppIcons.backspace, size: 24, color: AppColors.ink)
+                                      : Text(k == 'dec' ? decimalSeparator : k, style: ts(22, weight: FontWeight.w600, tabular: true)),
                                 ),
                               ),
                             ),
@@ -283,7 +346,7 @@ class _AjoutScreenState extends State<AjoutScreen> {
                       ],
                     ),
                     const SizedBox(height: 14),
-                    PrimaryButton(label: _isExpense ? l.saveExpense : l.saveIncome, icon: AppIcons.check, onTap: _value > 0 ? () => _save(s) : null),
+                    PrimaryButton(label: editing ? l.saveChanges : (_isExpense ? l.saveExpense : l.saveIncome), icon: AppIcons.check, onTap: _value > 0 ? () => _save(s) : null),
                     const SizedBox(height: 8),
                     Row(
                       mainAxisAlignment: MainAxisAlignment.center,
@@ -296,8 +359,8 @@ class _AjoutScreenState extends State<AjoutScreen> {
                   ],
                 ),
               ),
-            );
-          },
+            ),
+          ],
         ),
       ),
     );
@@ -325,7 +388,10 @@ class _NewCategoryButton extends StatelessWidget {
             children: [
               const AppIcon(AppIcons.plus, size: 20, color: AppColors.teal, strokeWidth: 2.2),
               const SizedBox(height: 4),
-              Text(context.l10n.newShort, style: ts(11, weight: FontWeight.w700, color: AppColors.teal)),
+              Text(
+                context.l10n.newShort,
+                style: ts(11, weight: FontWeight.w700, color: AppColors.teal),
+              ),
             ],
           ),
         ),

@@ -399,7 +399,7 @@ Future<void> showNewGoalSheet(BuildContext context, {SavingsGoal? editing}) => s
   backgroundColor: AppColors.surface,
   showDragHandle: true,
   shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
-  builder: (_) => _NewGoalSheet(editing: editing),
+  builder: (_) => SafeArea(top: false, child: _NewGoalSheet(editing: editing)),
 );
 
 /// An amount as typed in a field ("30 000", "12,5").

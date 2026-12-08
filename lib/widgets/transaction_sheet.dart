@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../app/format.dart';
 import '../app/icons.dart';
+import '../app/router.dart';
 import '../app/theme.dart';
 import '../data/app_state.dart';
 import '../data/models.dart';
@@ -101,6 +102,18 @@ class _TransactionSheet extends StatelessWidget {
             if (goal != null) Text(l.txDepositTo(goal.name), style: ts(13, color: AppColors.slate)),
             if (t.note.isNotEmpty && t.note != t.label) Text(l.txNote(t.note), style: ts(13, color: AppColors.slate)),
             const SizedBox(height: 18),
+            // Goal deposits are only deleted (then redone), so the goal stays right.
+            if (goal == null) ...[
+              PrimaryButton(
+                label: l.editTx,
+                icon: AppIcons.pencil,
+                onTap: () {
+                  final navigator = Navigator.of(context)..pop();
+                  navigator.pushNamed(Routes.ajout, arguments: t);
+                },
+              ),
+              const SizedBox(height: 10),
+            ],
             OutlinedButton.icon(
               onPressed: () async {
                 final navigator = Navigator.of(context);

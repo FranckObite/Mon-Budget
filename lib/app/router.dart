@@ -41,7 +41,7 @@ abstract final class Routes {
       onboarding => const OnboardingScreen(),
       connexion => const ConnexionScreen(),
       connexionEmail => EmailAuthScreen(signUp: s.arguments != false),
-      ajout => AjoutScreen(initialType: s.arguments is TxType ? s.arguments as TxType : TxType.expense),
+      ajout => s.arguments is Transaction ? AjoutScreen(editing: s.arguments as Transaction) : AjoutScreen(initialType: s.arguments is TxType ? s.arguments as TxType : TxType.expense),
       historique => const HistoriqueScreen(),
       notifications => const NotificationsScreen(),
       budgetEdit => const BudgetEditScreen(),

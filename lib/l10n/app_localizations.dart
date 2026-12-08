@@ -3157,6 +3157,30 @@ abstract class AppLocalizations {
   /// In fr, this message translates to:
   /// **'Opération supprimée'**
   String get txDeletedSnack;
+
+  /// No description provided for @orSeparator.
+  ///
+  /// In fr, this message translates to:
+  /// **'ou'**
+  String get orSeparator;
+
+  /// No description provided for @editTx.
+  ///
+  /// In fr, this message translates to:
+  /// **'Modifier l’opération'**
+  String get editTx;
+
+  /// No description provided for @saveChanges.
+  ///
+  /// In fr, this message translates to:
+  /// **'Enregistrer les modifications'**
+  String get saveChanges;
+
+  /// No description provided for @txUpdatedSnack.
+  ///
+  /// In fr, this message translates to:
+  /// **'Opération modifiée'**
+  String get txUpdatedSnack;
 }
 
 class _AppLocalizationsDelegate

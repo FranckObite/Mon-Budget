@@ -1916,4 +1916,16 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get txDeletedSnack => 'Opération supprimée';
+
+  @override
+  String get orSeparator => 'ou';
+
+  @override
+  String get editTx => 'Modifier l’opération';
+
+  @override
+  String get saveChanges => 'Enregistrer les modifications';
+
+  @override
+  String get txUpdatedSnack => 'Opération modifiée';
 }

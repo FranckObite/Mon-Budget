@@ -1908,4 +1908,16 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get txDeletedSnack => 'Transaction deleted';
+
+  @override
+  String get orSeparator => 'or';
+
+  @override
+  String get editTx => 'Edit transaction';
+
+  @override
+  String get saveChanges => 'Save changes';
+
+  @override
+  String get txUpdatedSnack => 'Transaction updated';
 }

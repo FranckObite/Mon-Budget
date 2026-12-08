@@ -14,10 +14,14 @@ import 'data/onboarding_prefs.dart';
 import 'data/firestore_store.dart';
 import 'firebase_options.dart';
 import 'l10n/l10n.dart';
+import 'widgets/system_bars.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  SystemChrome.setSystemUIOverlayStyle(SystemUiOverlayStyle.dark.copyWith(statusBarColor: Colors.transparent));
+  // Edge to edge on every Android version (it is forced from Android 15), so
+  // the navigation bar always gets the strip painted by SystemBarsBackdrop.
+  await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+  SystemChrome.setSystemUIOverlayStyle(appSystemUiStyle);
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
   FirebaseFirestore.instance.settings = const Settings(persistenceEnabled: true, cacheSizeBytes: Settings.CACHE_SIZE_UNLIMITED);
 
@@ -79,6 +83,7 @@ class MonBudgetApp extends StatelessWidget {
           localizationsDelegates: const [AppLocalizations.delegate, GlobalMaterialLocalizations.delegate, GlobalWidgetsLocalizations.delegate, GlobalCupertinoLocalizations.delegate],
           initialRoute: initialRoute,
           onGenerateRoute: Routes.onGenerate,
+          builder: (context, child) => SystemBarsBackdrop(child: child ?? const SizedBox.shrink()),
         ),
       ),
     );

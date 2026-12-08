@@ -390,19 +390,21 @@ void main() {
       expect(find.textContaining('Mon Budget'), findsWidgets);
     });
 
-    testWidgets('sign-in: choice screen, then the e-mail form in both modes', (tester) async {
+    testWidgets('sign-in: fields on the first screen; « Créer un compte » opens sign-up', (tester) async {
       await pump(tester, Routes.connexion);
       expect(find.text('Votre argent, enfin clair.'), findsOneWidget);
-      await tester.tap(find.text('Continuer avec l’e-mail'));
+      expect(find.byType(TextField), findsNWidgets(2));
+      expect(find.text('Oublié ?'), findsOneWidget);
+      expect(find.text('Continuer avec Google'), findsOneWidget);
+      await tester.tap(find.text('Créer un compte'));
       await tester.pumpAndSettle();
       expect(find.text('Créez votre compte'), findsOneWidget);
       expect(find.text('Votre nom'), findsOneWidget);
       await tester.tap(find.text('Se connecter'));
       await tester.pumpAndSettle();
-      expect(find.text('Bon retour !'), findsOneWidget);
-      expect(find.text('Votre nom'), findsNothing);
-      expect(find.text('Oublié ?'), findsOneWidget);
-      await tester.tap(find.text('Se connecter').first);
+      expect(find.text('Votre nom'), findsNothing, reason: 'back to the sign-in screen');
+      expect(find.text('Continuer avec Google'), findsOneWidget);
+      await tester.tap(find.widgetWithText(PrimaryButton, 'Se connecter'));
       await tester.pumpAndSettle();
       expect(find.text('Renseignez votre e-mail et votre mot de passe.'), findsOneWidget);
       await tester.enterText(find.byType(TextField).at(0), 'awa@exemple.ci');
@@ -410,6 +412,23 @@ void main() {
       await tester.tap(find.widgetWithText(PrimaryButton, 'Se connecter'));
       await tester.pumpAndSettle();
       expect(find.text('Dernières opérations'), findsOneWidget, reason: 'demo mode opens the app');
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('new operation: the amount stays in sight while the keypad scrolls', (tester) async {
+      tester.view.physicalSize = const Size(360 * 3, 640 * 3);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(MonBudgetApp(state: AppState.demo(), initialRoute: Routes.ajout));
+      await tester.pumpAndSettle();
+      final amount = find.byType(Amount).first;
+      final top = tester.getTopLeft(amount);
+      await tester.drag(find.byKey(const Key('ajout-scroll')), const Offset(0, -500));
+      await tester.pumpAndSettle();
+      expect(tester.getTopLeft(amount), top);
+      await tester.tap(find.text('7'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('7'), findsWidgets);
       expect(tester.takeException(), isNull);
     });
 
@@ -734,6 +753,48 @@ void main() {
       expect(s.allTransactions.length, count - 1);
       expect(s.expense, expense - 3000 * u);
       expect(find.text('Opération supprimée'), findsOneWidget);
+    });
+  });
+
+  group('correcting an operation', () {
+    test('updateTransaction keeps the id and moves the amount to the new category', () {
+      final store = FakeStore();
+      final s = newAccount(store);
+      s.addTransaction(type: TxType.expense, categoryId: 'alim', amount: 4000 * u, date: s.now, hasTime: true);
+      final t = s.allTransactions.single;
+      s.updateTransaction(t.id, type: TxType.expense, categoryId: 'transport', amount: 4500 * u, date: t.date, hasTime: true);
+      final e = s.allTransactions.single;
+      expect((e.id, e.categoryId, e.amount, e.label), (t.id, 'transport', 4500 * u, s.category('transport').name));
+      expect(s.budgets.firstWhere((b) => b.category.id == 'alim').spent, 0);
+      expect(s.budgets.firstWhere((b) => b.category.id == 'transport').spent, 4500 * u);
+    });
+
+    testWidgets('from the history: details → Modifier → another category', (tester) async {
+      tester.view.physicalSize = const Size(390 * 3, 844 * 3);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+      final s = AppState.demo();
+      await tester.pumpWidget(MonBudgetApp(state: s, initialRoute: Routes.historique));
+      await tester.pumpAndSettle();
+      final t = s.allTransactions.firstWhere((t) => t.label == 'Taxi compteur');
+      final count = s.allTransactions.length;
+      await tester.tap(find.text('Taxi compteur'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Modifier l’opération'));
+      await tester.pumpAndSettle();
+      expect(find.text('Modifier l’opération'), findsOneWidget, reason: 'title of the form');
+      final other = s.expenseCategories.firstWhere((c) => c.id != t.categoryId);
+      await tester.tap(find.text(other.shortLabel).first);
+      await tester.pumpAndSettle();
+      final save = find.text('Enregistrer les modifications');
+      await tester.ensureVisible(save);
+      await tester.pumpAndSettle();
+      await tester.tap(save);
+      await tester.pumpAndSettle();
+      final e = s.allTransactions.firstWhere((x) => x.id == t.id);
+      expect((e.categoryId, e.amount, e.date, e.label, s.allTransactions.length), (other.id, t.amount, t.date, 'Taxi compteur', count));
+      expect(find.text('Opération modifiée'), findsOneWidget);
+      expect(tester.takeException(), isNull);
     });
   });
 }

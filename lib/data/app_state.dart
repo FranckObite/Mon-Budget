@@ -689,6 +689,28 @@ class AppState extends ChangeNotifier implements RemoteListener {
     _remote?.deleteTransaction(t, goal: g);
   }
 
+  /// Corrects an operation (wrong category, amount, date…). Same id, so it
+  /// stays at its place in the history and replaces the stored document.
+  void updateTransaction(String id, {required TxType type, required String categoryId, required int amount, required DateTime date, required bool hasTime, String note = ''}) {
+    final i = _txs.indexWhere((t) => t.id == id);
+    if (i < 0) return;
+    final cat = category(categoryId);
+    final t = Transaction(
+      id: id,
+      label: note.trim().isEmpty ? cat.name : note.trim(),
+      categoryId: categoryId,
+      amount: amount,
+      type: type,
+      date: date,
+      hasTime: hasTime,
+      note: note.trim(),
+      pendingSync: true,
+    );
+    _txs[i] = t;
+    notifyListeners();
+    _remote?.putTransaction(t);
+  }
+
   /// Changes a goal; its saved total and deposits are kept.
   void updateGoal(String id, {required String name, required int target, required String style, int? monthly, DateTime? deadline}) {
     final i = _goals.indexWhere((g) => g.id == id);

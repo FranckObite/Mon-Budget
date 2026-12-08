@@ -1579,5 +1579,9 @@
       }
     }
   },
-  "txDeletedSnack": "Opération supprimée"
+  "txDeletedSnack": "Opération supprimée",
+  "orSeparator": "ou",
+  "editTx": "Modifier l’opération",
+  "saveChanges": "Enregistrer les modifications",
+  "txUpdatedSnack": "Opération modifiée"
 }

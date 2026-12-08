@@ -509,5 +509,9 @@
   "deleteTxTitle": "Delete this transaction?",
   "deleteTxBody": "“{label}” ({amount}) will be removed from your accounts, budgets and statistics.",
   "deleteTxGoalBody": "The saved total of “{goal}” will also go down by {amount}.",
-  "txDeletedSnack": "Transaction deleted"
+  "txDeletedSnack": "Transaction deleted",
+  "orSeparator": "or",
+  "editTx": "Edit transaction",
+  "saveChanges": "Save changes",
+  "txUpdatedSnack": "Transaction updated"
 }

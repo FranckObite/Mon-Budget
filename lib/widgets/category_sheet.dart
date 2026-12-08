@@ -16,7 +16,7 @@ Future<Category?> showNewCategorySheet(BuildContext context, {TxType type = TxTy
   backgroundColor: AppColors.surface,
   showDragHandle: true,
   shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
-  builder: (_) => _NewCategorySheet(type: type, lockType: lockType),
+  builder: (_) => SafeArea(top: false, child: _NewCategorySheet(type: type, lockType: lockType)),
 );
 
 /// Opens the same form to rename [category] or change its look. A confirmation
@@ -27,7 +27,7 @@ Future<Category?> showEditCategorySheet(BuildContext context, Category category)
   backgroundColor: AppColors.surface,
   showDragHandle: true,
   shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
-  builder: (_) => _NewCategorySheet(type: category.type, lockType: true, editing: category),
+  builder: (_) => SafeArea(top: false, child: _NewCategorySheet(type: category.type, lockType: true, editing: category)),
 );
 
 class _NewCategorySheet extends StatefulWidget {

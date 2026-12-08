@@ -23,7 +23,7 @@ Future<void> showCurrencySheet(BuildContext context) => showModalBottomSheet<voi
   backgroundColor: AppColors.surface,
   showDragHandle: true,
   shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
-  builder: (_) => const _CurrencySheet(),
+  builder: (_) => SafeArea(top: false, child: _CurrencySheet()),
 );
 
 class _CurrencySheet extends StatefulWidget {
