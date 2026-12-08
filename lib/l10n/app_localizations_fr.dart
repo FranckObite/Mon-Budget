@@ -1928,4 +1928,13 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get txUpdatedSnack => 'Opération modifiée';
+
+  @override
+  String get loginTitle => 'Connexion';
+
+  @override
+  String get loginSub => 'Ravi de vous revoir !';
+
+  @override
+  String get forgotPassword => 'Mot de passe oublié ?';
 }

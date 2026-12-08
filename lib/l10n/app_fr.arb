@@ -1583,5 +1583,8 @@
   "orSeparator": "ou",
   "editTx": "Modifier l’opération",
   "saveChanges": "Enregistrer les modifications",
-  "txUpdatedSnack": "Opération modifiée"
+  "txUpdatedSnack": "Opération modifiée",
+  "loginTitle": "Connexion",
+  "loginSub": "Ravi de vous revoir !",
+  "forgotPassword": "Mot de passe oublié ?"
 }

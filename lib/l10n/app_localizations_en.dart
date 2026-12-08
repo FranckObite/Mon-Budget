@@ -1920,4 +1920,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get txUpdatedSnack => 'Transaction updated';
+
+  @override
+  String get loginTitle => 'Log in';
+
+  @override
+  String get loginSub => 'Good to see you back!';
+
+  @override
+  String get forgotPassword => 'Forgot password?';
 }

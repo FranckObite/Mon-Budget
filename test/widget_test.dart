@@ -392,9 +392,10 @@ void main() {
 
     testWidgets('sign-in: fields on the first screen; « Créer un compte » opens sign-up', (tester) async {
       await pump(tester, Routes.connexion);
-      expect(find.text('Votre argent, enfin clair.'), findsOneWidget);
+      expect(find.text('Connexion'), findsOneWidget);
+      expect(find.text('Ravi de vous revoir !'), findsOneWidget);
       expect(find.byType(TextField), findsNWidgets(2));
-      expect(find.text('Oublié ?'), findsOneWidget);
+      expect(find.text('Mot de passe oublié ?'), findsOneWidget);
       expect(find.text('Continuer avec Google'), findsOneWidget);
       await tester.tap(find.text('Créer un compte'));
       await tester.pumpAndSettle();
@@ -404,12 +405,12 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Votre nom'), findsNothing, reason: 'back to the sign-in screen');
       expect(find.text('Continuer avec Google'), findsOneWidget);
-      await tester.tap(find.widgetWithText(PrimaryButton, 'Se connecter'));
+      await tester.tap(find.text('Se connecter').last);
       await tester.pumpAndSettle();
       expect(find.text('Renseignez votre e-mail et votre mot de passe.'), findsOneWidget);
       await tester.enterText(find.byType(TextField).at(0), 'awa@exemple.ci');
       await tester.enterText(find.byType(TextField).at(1), 'secret1');
-      await tester.tap(find.widgetWithText(PrimaryButton, 'Se connecter'));
+      await tester.tap(find.text('Se connecter').last);
       await tester.pumpAndSettle();
       expect(find.text('Dernières opérations'), findsOneWidget, reason: 'demo mode opens the app');
       expect(tester.takeException(), isNull);

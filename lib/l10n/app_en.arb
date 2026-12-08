@@ -513,5 +513,8 @@
   "orSeparator": "or",
   "editTx": "Edit transaction",
   "saveChanges": "Save changes",
-  "txUpdatedSnack": "Transaction updated"
+  "txUpdatedSnack": "Transaction updated",
+  "loginTitle": "Log in",
+  "loginSub": "Good to see you back!",
+  "forgotPassword": "Forgot password?"
 }

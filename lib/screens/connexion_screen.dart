@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
 import '../app/icons.dart';
@@ -7,8 +8,9 @@ import '../app/theme.dart';
 import '../data/app_state.dart';
 import '../data/auth_service.dart';
 import '../l10n/l10n.dart';
-import '../widgets/app_logo.dart';
 import '../widgets/common.dart';
+import '../widgets/login_backdrop.dart';
+import '../widgets/system_bars.dart';
 
 /// 6 · Connexion — sign in right away (e-mail + password), or with Google.
 /// Creating an account opens [EmailAuthScreen].
@@ -41,78 +43,151 @@ class _ConnexionScreenState extends State<ConnexionScreen> with _EmailForm {
     }
   }
 
+  /// Soft filled field, without border (focused: thin teal outline).
+  InputDecoration _filled(String hint, {Widget? suffix}) => InputDecoration(
+    hintText: hint,
+    hintStyle: ts(15, color: AppColors.muted),
+    filled: true,
+    fillColor: AppColors.background,
+    contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
+    suffixIcon: suffix,
+    enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(18), borderSide: BorderSide.none),
+    focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(18), borderSide: const BorderSide(color: AppColors.teal, width: 1.5)),
+  );
+
   @override
   Widget build(BuildContext context) {
     final l = context.l10n;
     final busy = _busy || _googleBusy;
-    return Scaffold(
-      body: SafeArea(
-        child: CustomScrollView(
-          slivers: [
-            SliverPadding(
-              padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
-              sliver: SliverFillRemaining(
-                hasScrollBody: false,
-                child: AutofillGroup(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Center(
-                        child: Container(
-                          width: 112,
-                          height: 112,
-                          alignment: Alignment.center,
-                          decoration: const BoxDecoration(color: AppColors.tealSoft, shape: BoxShape.circle),
-                          child: const AppLogo(size: 52),
+    final keyboard = MediaQuery.viewInsetsOf(context).bottom;
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      // Light status-bar icons over the navy shape.
+      value: appSystemUiStyle.copyWith(statusBarIconBrightness: Brightness.light, statusBarBrightness: Brightness.dark),
+      child: Scaffold(
+        backgroundColor: AppColors.surface,
+        // The shapes stay still when the keyboard opens; the form scrolls instead.
+        resizeToAvoidBottomInset: false,
+        body: Stack(
+          children: [
+            const Positioned.fill(child: LoginBackdrop()),
+            SafeArea(
+              child: CustomScrollView(
+                slivers: [
+                  SliverPadding(
+                    padding: EdgeInsets.fromLTRB(28, 12, 28, 16 + keyboard),
+                    sliver: SliverFillRemaining(
+                      hasScrollBody: false,
+                      child: AutofillGroup(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            const Align(alignment: Alignment.centerLeft, child: LoginBrand()),
+                            const Spacer(),
+                            const SizedBox(height: 230),
+                            Text(l.loginTitle, style: ts(40, weight: FontWeight.w800, letterSpacing: -1.2, height: 1.1)),
+                            const SizedBox(height: 6),
+                            Text(l.loginSub, style: ts(17, color: AppColors.slate)),
+                            const SizedBox(height: 24),
+                            TextField(
+                              controller: _email,
+                              style: ts(16),
+                              keyboardType: TextInputType.emailAddress,
+                              autocorrect: false,
+                              autofillHints: const [AutofillHints.email],
+                              textInputAction: TextInputAction.next,
+                              decoration: _filled(l.email),
+                            ),
+                            const SizedBox(height: 12),
+                            TextField(
+                              controller: _pw,
+                              style: ts(16),
+                              obscureText: !_showPw,
+                              autofillHints: const [AutofillHints.password],
+                              onSubmitted: (_) => _submit(signUp: false),
+                              decoration: _filled(
+                                l.password,
+                                suffix: IconButton(
+                                  tooltip: _showPw ? l.hidePassword : l.showPassword,
+                                  onPressed: () => setState(() => _showPw = !_showPw),
+                                  icon: const AppIcon(AppIcons.eye, size: 20, color: AppColors.muted),
+                                ),
+                              ),
+                            ),
+                            Align(
+                              alignment: Alignment.centerRight,
+                              child: TextButton(
+                                onPressed: busy ? null : _forgot,
+                                style: TextButton.styleFrom(foregroundColor: AppColors.teal, padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 10)),
+                                child: Text(l.forgotPassword, style: ts(13, weight: FontWeight.w600, color: AppColors.teal)),
+                              ),
+                            ),
+                            if (_error != null) ...[
+                              Text(_error!, style: ts(12, weight: FontWeight.w600, color: AppColors.negative)),
+                              const SizedBox(height: 10),
+                            ],
+                            _BigButton(
+                              label: l.signIn,
+                              busy: _busy,
+                              onTap: busy ? null : () => _submit(signUp: false),
+                            ),
+                            const SizedBox(height: 18),
+                            Row(
+                              children: [
+                                const Expanded(child: Divider(color: AppColors.border)),
+                                Padding(
+                                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                                  child: Text(l.orSeparator, style: ts(13, color: AppColors.muted)),
+                                ),
+                                const Expanded(child: Divider(color: AppColors.border)),
+                              ],
+                            ),
+                            const SizedBox(height: 18),
+                            PrimaryButton(
+                              label: l.continueGoogle,
+                              leading: _googleBusy ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2.2, color: AppColors.navy)) : SvgPicture.string(googleLogoSvg, width: 20, height: 20),
+                              outlined: true,
+                              fg: AppColors.navy,
+                              onTap: busy ? null : _google,
+                            ),
+                            const SizedBox(height: 6),
+                            _SwitchLine(text: l.noAccountYet, link: l.createAnAccount, onTap: busy ? null : () => Navigator.of(context).pushNamed(Routes.connexionEmail, arguments: true)),
+                          ],
                         ),
                       ),
-                      const SizedBox(height: 14),
-                      Text('Mon Budget', textAlign: TextAlign.center, style: ts(26, weight: FontWeight.w800, letterSpacing: -0.5)),
-                      const SizedBox(height: 4),
-                      Text(l.tagline, textAlign: TextAlign.center, style: ts(15, color: AppColors.slate)),
-                      const SizedBox(height: 28),
-                      _emailField(),
-                      const SizedBox(height: 14),
-                      _passwordLabel(forgot: true),
-                      _passwordField(signUp: false),
-                      if (_error != null) ...[
-                        const SizedBox(height: 10),
-                        Text(_error!, style: ts(12, weight: FontWeight.w600, color: AppColors.negative)),
-                      ],
-                      const SizedBox(height: 18),
-                      PrimaryButton(
-                        label: l.signIn,
-                        leading: _busy ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2.2, color: Colors.white)) : null,
-                        onTap: busy ? null : () => _submit(signUp: false),
-                      ),
-                      const SizedBox(height: 16),
-                      Row(
-                        children: [
-                          const Expanded(child: Divider(color: AppColors.border)),
-                          Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 12),
-                            child: Text(l.orSeparator, style: ts(13, color: AppColors.muted)),
-                          ),
-                          const Expanded(child: Divider(color: AppColors.border)),
-                        ],
-                      ),
-                      const SizedBox(height: 16),
-                      PrimaryButton(
-                        label: l.continueGoogle,
-                        leading: _googleBusy ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2.2, color: AppColors.navy)) : SvgPicture.string(googleLogoSvg, width: 20, height: 20),
-                        outlined: true,
-                        fg: AppColors.navy,
-                        onTap: busy ? null : _google,
-                      ),
-                      const Spacer(),
-                      const SizedBox(height: 8),
-                      _SwitchLine(text: l.noAccountYet, link: l.createAnAccount, onTap: busy ? null : () => Navigator.of(context).pushNamed(Routes.connexionEmail, arguments: true)),
-                    ],
+                    ),
                   ),
-                ),
+                ],
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Large rounded navy button of the sign-in screen (spinner while busy).
+class _BigButton extends StatelessWidget {
+  const _BigButton({required this.label, required this.busy, required this.onTap});
+  final String label;
+  final bool busy;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: onTap == null && !busy ? AppColors.navy.withValues(alpha: 0.4) : AppColors.navy,
+      borderRadius: BorderRadius.circular(18),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(18),
+        onTap: onTap,
+        child: SizedBox(
+          height: 58,
+          child: Center(
+            child: busy
+                ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.4, color: Colors.white))
+                : Text(label, style: ts(17, weight: FontWeight.w700, color: Colors.white)),
+          ),
         ),
       ),
     );

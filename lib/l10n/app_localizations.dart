@@ -3181,6 +3181,24 @@ abstract class AppLocalizations {
   /// In fr, this message translates to:
   /// **'Opération modifiée'**
   String get txUpdatedSnack;
+
+  /// No description provided for @loginTitle.
+  ///
+  /// In fr, this message translates to:
+  /// **'Connexion'**
+  String get loginTitle;
+
+  /// No description provided for @loginSub.
+  ///
+  /// In fr, this message translates to:
+  /// **'Ravi de vous revoir !'**
+  String get loginSub;
+
+  /// No description provided for @forgotPassword.
+  ///
+  /// In fr, this message translates to:
+  /// **'Mot de passe oublié ?'**
+  String get forgotPassword;
 }
 
 class _AppLocalizationsDelegate
