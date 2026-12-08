@@ -83,6 +83,9 @@ class MonBudgetApp extends StatelessWidget {
           localizationsDelegates: const [AppLocalizations.delegate, GlobalMaterialLocalizations.delegate, GlobalWidgetsLocalizations.delegate, GlobalCupertinoLocalizations.delegate],
           initialRoute: initialRoute,
           onGenerateRoute: Routes.onGenerate,
+          // Only the first screen: by default "/connexion" would also stack the
+          // home screen ("/") underneath, reachable with the back button.
+          onGenerateInitialRoutes: (name) => [Routes.onGenerate(RouteSettings(name: name))],
           builder: (context, child) => SystemBarsBackdrop(child: child ?? const SizedBox.shrink()),
         ),
       ),

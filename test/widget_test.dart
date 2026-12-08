@@ -286,9 +286,10 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Votre nom'), findsOneWidget);
       expect(await OnboardingPrefs.seen(), isTrue);
-      await tester.tap(find.byWidgetPredicate((w) => w is SquareIconButton && w.label == 'Retour'));
+      expect(find.bySemanticsLabel('Retour'), findsNothing, reason: 'no back button on the sign-up form');
+      await tester.tap(find.text('Se connecter'));
       await tester.pumpAndSettle();
-      expect(find.text('Continuer avec Google'), findsOneWidget, reason: 'back from the e-mail form returns to the choice');
+      expect(find.text('Continuer avec Google'), findsOneWidget, reason: '« Se connecter » returns to sign-in');
     });
 
     testWidgets('onboarding: « Passer » opens sign-in', (tester) async {

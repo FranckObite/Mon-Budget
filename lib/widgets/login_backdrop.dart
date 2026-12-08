@@ -12,6 +12,12 @@ import 'app_logo.dart';
 class LoginBackdrop extends StatelessWidget {
   const LoginBackdrop({super.key});
 
+  /// Size of the top shapes relative to the 390-wide reference drawing.
+  static const topScale = 0.8;
+
+  /// Bottom of the top shapes, from the top of the screen, for [width].
+  static double shapesBottom(double width) => 350 * topScale * width / 390;
+
   @override
   Widget build(BuildContext context) => const RepaintBoundary(child: CustomPaint(painter: _BackdropPainter(), size: Size.infinite));
 }
@@ -63,6 +69,11 @@ class _BackdropPainter extends CustomPainter {
         ..color = AppColors.teal.withValues(alpha: 0.10),
     );
 
+    // The top shapes are drawn at [topScale] of their reference size, from the
+    // top-left corner, to leave white space above the title.
+    canvas.save();
+    canvas.scale(LoginBackdrop.topScale);
+
     // Light shape behind the main one.
     final light = blob([0, -10, 120, -10, 300, -10, 330, -10, 380, 40, 352, 150, 318, 215, 284, 280, 256, 322, 190, 336, 124, 350, 50, 330, 0, 312]);
     light.lineTo(0, -10 * k);
@@ -88,15 +99,16 @@ class _BackdropPainter extends CustomPainter {
     canvas.drawCircle(centre + Offset(-46 * k, 0), 9 * k, Paint()..color = const Color(0xFF7FD1C7).withValues(alpha: 0.35));
     canvas.restore();
 
-    // Small teal shape on the right edge.
-    final side = blob([392, 236, 362, 230, 338, 254, 336, 288, 334, 322, 360, 346, 392, 338]);
-    canvas.drawPath(side, Paint()..color = AppColors.teal);
-
     // A few dots, like coins dropped along the edge of the light shape.
     final dot = Paint()..color = AppColors.teal.withValues(alpha: 0.18);
     for (final (x, y, r) in [(296.0, 300.0, 5.0), (318.0, 318.0, 3.0)]) {
       canvas.drawCircle(p(x, y), r * k, dot);
     }
+    canvas.restore();
+
+    // Small teal oval on the right edge, beside the light shape.
+    final side = blob([392, 150, 364, 145, 342, 166, 340, 196, 338, 226, 362, 248, 392, 241]);
+    canvas.drawPath(side, Paint()..color = AppColors.teal);
   }
 
   @override
