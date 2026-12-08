@@ -180,7 +180,7 @@ class _NewCategorySheetState extends State<_NewCategorySheet> {
                     label: Catalog.iconLabel(e.key),
                     selected: e.key == _icon,
                     onTap: () => setState(() => _icon = e.key),
-                    bg: e.key == _icon ? bg : AppColors.background,
+                    bg: e.key == _icon ? bg : AppColors.fill,
                     border: e.key == _icon ? fg : Colors.transparent,
                     radius: 12,
                     child: AppIcon(e.value, size: 20, color: e.key == _icon ? fg : AppColors.slate),
@@ -211,7 +211,7 @@ class _NewCategorySheetState extends State<_NewCategorySheet> {
             const SizedBox(height: 14),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-              decoration: BoxDecoration(color: AppColors.background, borderRadius: BorderRadius.circular(16)),
+              decoration: BoxDecoration(color: AppColors.fill, borderRadius: BorderRadius.circular(16)),
               child: Row(
                 children: [
                   IconTile(icon: Catalog.categoryIcons[_icon]!, bg: bg, fg: fg),

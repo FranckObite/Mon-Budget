@@ -2,7 +2,11 @@ import 'package:flutter/material.dart';
 
 /// Design tokens of the Mon Budget mockups.
 abstract final class AppColors {
-  static const background = Color(0xFFF3F5F9);
+  /// Page background: almost white.
+  static const background = Color(0xFFF9FAFC);
+
+  /// Soft grey fill of fields, keys and tabs (on white or on the background).
+  static const fill = Color(0xFFF1F3F7);
   static const surface = Color(0xFFFFFFFF);
   static const navy = Color(0xFF1B3358);
   static const teal = Color(0xFF1F7A8C);

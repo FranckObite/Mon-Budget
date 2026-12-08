@@ -22,7 +22,8 @@ class AppCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final shape = BorderRadius.circular(radius);
     final content = Ink(
-      decoration: BoxDecoration(color: color, borderRadius: shape, border: border),
+      // White cards get a light outline so they stand out on the near-white page.
+      decoration: BoxDecoration(color: color, borderRadius: shape, border: border ?? (color == AppColors.surface ? Border.all(color: AppColors.hairline) : null)),
       child: Padding(padding: padding, child: child),
     );
     if (onTap == null) return Material(color: Colors.transparent, child: content);
@@ -277,7 +278,7 @@ class PillChip extends StatelessWidget {
 
 /// Segmented control (Dépense/Revenu, Semaine/Mois/Année).
 class Segmented<T> extends StatelessWidget {
-  const Segmented({super.key, required this.items, required this.value, required this.onChanged, this.bg = AppColors.background, this.selectedColor = AppColors.navy});
+  const Segmented({super.key, required this.items, required this.value, required this.onChanged, this.bg = AppColors.fill, this.selectedColor = AppColors.navy});
 
   final List<(T, String)> items;
   final T value;
@@ -651,7 +652,7 @@ InputDecoration fieldDecoration(String hint, {Widget? suffix, String? suffixText
   hintText: hint,
   hintStyle: ts(15, color: const Color(0xFF7A8799)),
   filled: true,
-  fillColor: AppColors.background,
+  fillColor: AppColors.fill,
   contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
   suffixIcon: suffix,
   suffixText: suffixText,

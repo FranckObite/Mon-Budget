@@ -81,7 +81,7 @@ class CategoriesScreen extends StatelessWidget {
                         for (final c in [...Catalog.expenseCategories, ...Catalog.incomeCategories])
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                            decoration: BoxDecoration(color: AppColors.background, borderRadius: BorderRadius.circular(999)),
+                            decoration: BoxDecoration(color: AppColors.fill, borderRadius: BorderRadius.circular(999)),
                             child: Text(c.shortLabel, style: ts(12, weight: FontWeight.w600, color: AppColors.slate)),
                           ),
                       ],
@@ -195,7 +195,7 @@ class _CategoryRow extends StatelessWidget {
                   final updated = await showEditCategorySheet(context, c);
                   if (updated != null) messenger.showSnackBar(SnackBar(content: Text(l.catSavedSnack(updated.name))));
                 },
-                style: IconButton.styleFrom(minimumSize: const Size(40, 40), backgroundColor: AppColors.background, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))),
+                style: IconButton.styleFrom(minimumSize: const Size(40, 40), backgroundColor: AppColors.fill, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))),
                 icon: const AppIcon(AppIcons.pencil, size: 18, color: AppColors.navy),
               ),
             const SizedBox(width: 6),

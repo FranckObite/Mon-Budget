@@ -19,7 +19,7 @@ class NotificationsScreen extends StatelessWidget {
     AlertLevel.warn70 => (AppIcons.warning, const Color(0xFFFFF1DC), AppColors.alertIcon),
     AlertLevel.reminder => (AppIcons.bell, AppColors.tealSoft, AppColors.teal),
     AlertLevel.report => (AppIcons.doc, const Color(0xFFE4EAF5), AppColors.navy),
-    AlertLevel.info => (AppIcons.bell, AppColors.background, AppColors.navy),
+    AlertLevel.info => (AppIcons.bell, AppColors.fill, AppColors.navy),
   };
 
   @override

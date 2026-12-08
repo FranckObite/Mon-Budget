@@ -278,7 +278,7 @@ class _Section extends StatelessWidget {
                       ),
                       child: Row(
                         children: [
-                          IconTile(icon: rows[i].icon, bg: AppColors.background, fg: AppColors.navy, size: 34, radius: 10, iconSize: 18),
+                          IconTile(icon: rows[i].icon, bg: AppColors.fill, fg: AppColors.navy, size: 34, radius: 10, iconSize: 18),
                           const SizedBox(width: 12),
                           Expanded(
                             child: Column(

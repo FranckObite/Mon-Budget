@@ -261,7 +261,7 @@ mixin _EmailForm<T extends StatefulWidget> on State<T> {
     hintText: hint,
     hintStyle: ts(15, color: AppColors.muted),
     filled: true,
-    fillColor: AppColors.background,
+    fillColor: AppColors.fill,
     contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
     suffixIcon: suffix,
     enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(18), borderSide: BorderSide.none),

@@ -198,7 +198,7 @@ class _AjoutScreenState extends State<AjoutScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  BackHeader(title: editing ? l.editTx : l.newTransaction, closeIcon: true, backBg: AppColors.background),
+                  BackHeader(title: editing ? l.editTx : l.newTransaction, closeIcon: true, backBg: AppColors.fill),
                   const SizedBox(height: 14),
                   Segmented<TxType>(items: [(TxType.expense, l.expense), (TxType.income, l.income)], value: _type, selectedColor: accent, onChanged: _setType),
                   const SizedBox(height: 14),
@@ -288,7 +288,7 @@ class _AjoutScreenState extends State<AjoutScreen> {
                     Container(
                       height: 44,
                       padding: const EdgeInsets.symmetric(horizontal: 14),
-                      decoration: BoxDecoration(color: AppColors.background, borderRadius: BorderRadius.circular(12)),
+                      decoration: BoxDecoration(color: AppColors.fill, borderRadius: BorderRadius.circular(12)),
                       child: Row(
                         children: [
                           const AppIcon(AppIcons.pencil, size: 18, color: AppColors.muted),
@@ -329,7 +329,7 @@ class _AjoutScreenState extends State<AjoutScreen> {
                             },
                             excludeSemantics: true,
                             child: Material(
-                              color: AppColors.background,
+                              color: AppColors.fill,
                               borderRadius: BorderRadius.circular(14),
                               child: InkWell(
                                 borderRadius: BorderRadius.circular(14),
@@ -378,7 +378,7 @@ class _NewCategoryButton extends StatelessWidget {
       label: context.l10n.createCategory,
       excludeSemantics: true,
       child: Material(
-        color: AppColors.background,
+        color: AppColors.fill,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         child: InkWell(
           borderRadius: BorderRadius.circular(16),

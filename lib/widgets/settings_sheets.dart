@@ -130,7 +130,7 @@ class _CurrencySheetState extends State<_CurrencySheet> {
                             width: 48,
                             height: 40,
                             alignment: Alignment.center,
-                            decoration: BoxDecoration(color: selected ? AppColors.tealSoft : AppColors.background, borderRadius: BorderRadius.circular(12)),
+                            decoration: BoxDecoration(color: selected ? AppColors.tealSoft : AppColors.fill, borderRadius: BorderRadius.circular(12)),
                             child: FittedBox(
                               fit: BoxFit.scaleDown,
                               child: Padding(

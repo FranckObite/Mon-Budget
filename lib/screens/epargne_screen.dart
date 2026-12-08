@@ -311,7 +311,7 @@ Future<void> _showGoalActions(BuildContext context, SavingsGoal goal) => showMod
     final l = sheet.l10n;
     Widget action(String icon, String title, String sub, Future<void> Function() onTap, {Color color = AppColors.navy}) => ListTile(
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-      leading: IconTile(icon: icon, bg: AppColors.background, fg: color, size: 40, radius: 12, iconSize: 18),
+      leading: IconTile(icon: icon, bg: AppColors.fill, fg: color, size: 40, radius: 12, iconSize: 18),
       title: Text(title, style: ts(15, weight: FontWeight.w600, color: color == AppColors.navy ? AppColors.ink : color)),
       subtitle: Text(sub, style: ts(12, color: AppColors.muted)),
       onTap: () {
@@ -537,7 +537,7 @@ class _NewGoalSheetState extends State<_NewGoalSheet> {
             ] else
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
-                decoration: BoxDecoration(color: AppColors.background, borderRadius: BorderRadius.circular(14)),
+                decoration: BoxDecoration(color: AppColors.fill, borderRadius: BorderRadius.circular(14)),
                 child: Row(
                   children: [
                     IconButton(tooltip: l.monthEarlier, onPressed: _months > 1 ? () => setState(() => _months--) : null, icon: const AppIcon(AppIcons.minusLine, size: 18, strokeWidth: 2.2)),

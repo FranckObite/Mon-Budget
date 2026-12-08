@@ -286,7 +286,7 @@ class _StepButton extends StatelessWidget {
       label: label,
       excludeSemantics: true,
       child: Material(
-        color: dark ? Colors.white.withValues(alpha: 0.12) : AppColors.background,
+        color: dark ? Colors.white.withValues(alpha: 0.12) : AppColors.fill,
         borderRadius: BorderRadius.circular(dark ? 12 : 10),
         child: InkWell(
           borderRadius: BorderRadius.circular(dark ? 12 : 10),
