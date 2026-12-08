@@ -616,6 +616,8 @@ Color levelColor(BudgetLevel level) => switch (level) {
   BudgetLevel.warn70 => AppColors.warn70,
   BudgetLevel.fixedPaid => AppColors.fixed,
   BudgetLevel.ok => AppColors.ok,
+  BudgetLevel.savingOnTrack => AppColors.teal,
+  BudgetLevel.savingDone => AppColors.positive,
 };
 
 Color levelTextColor(BudgetLevel level) => switch (level) {
@@ -624,6 +626,8 @@ Color levelTextColor(BudgetLevel level) => switch (level) {
   BudgetLevel.warn70 => AppColors.warn70Text,
   BudgetLevel.fixedPaid => AppColors.muted,
   BudgetLevel.ok => AppColors.okText,
+  BudgetLevel.savingOnTrack => AppColors.teal,
+  BudgetLevel.savingDone => AppColors.okText,
 };
 
 /// Scrollable page body with the mockup paddings.

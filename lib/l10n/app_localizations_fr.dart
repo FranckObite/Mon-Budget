@@ -1937,4 +1937,42 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get forgotPassword => 'Mot de passe oublié ?';
+
+  @override
+  String statusSavingLeft(String amount, String percent) {
+    return 'Encore $amount à mettre de côté · $percent';
+  }
+
+  @override
+  String get statusSavingDone => 'Objectif d’épargne atteint · bravo !';
+
+  @override
+  String statusSavingBeyond(String amount) {
+    return 'Objectif dépassé de $amount · bravo !';
+  }
+
+  @override
+  String hintSavingLeft(String amount) {
+    return 'Encore $amount pour votre épargne du mois';
+  }
+
+  @override
+  String get hintSavingDone => 'Épargne du mois atteinte, bravo !';
+
+  @override
+  String get txGoalLabel => 'Objectif d’épargne';
+
+  @override
+  String get optional => 'facultatif';
+
+  @override
+  String get txGoalHelp =>
+      'Choisissez un objectif pour y ajouter ce montant, ou épargnez librement.';
+
+  @override
+  String get txGoalNoneYet =>
+      'Vous n’avez pas encore d’objectif. Créez-en un si vous voulez, ou épargnez librement.';
+
+  @override
+  String get txGoalNone => 'Aucun';
 }

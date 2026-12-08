@@ -3199,6 +3199,66 @@ abstract class AppLocalizations {
   /// In fr, this message translates to:
   /// **'Mot de passe oublié ?'**
   String get forgotPassword;
+
+  /// No description provided for @statusSavingLeft.
+  ///
+  /// In fr, this message translates to:
+  /// **'Encore {amount} à mettre de côté · {percent}'**
+  String statusSavingLeft(String amount, String percent);
+
+  /// No description provided for @statusSavingDone.
+  ///
+  /// In fr, this message translates to:
+  /// **'Objectif d’épargne atteint · bravo !'**
+  String get statusSavingDone;
+
+  /// No description provided for @statusSavingBeyond.
+  ///
+  /// In fr, this message translates to:
+  /// **'Objectif dépassé de {amount} · bravo !'**
+  String statusSavingBeyond(String amount);
+
+  /// No description provided for @hintSavingLeft.
+  ///
+  /// In fr, this message translates to:
+  /// **'Encore {amount} pour votre épargne du mois'**
+  String hintSavingLeft(String amount);
+
+  /// No description provided for @hintSavingDone.
+  ///
+  /// In fr, this message translates to:
+  /// **'Épargne du mois atteinte, bravo !'**
+  String get hintSavingDone;
+
+  /// No description provided for @txGoalLabel.
+  ///
+  /// In fr, this message translates to:
+  /// **'Objectif d’épargne'**
+  String get txGoalLabel;
+
+  /// No description provided for @optional.
+  ///
+  /// In fr, this message translates to:
+  /// **'facultatif'**
+  String get optional;
+
+  /// No description provided for @txGoalHelp.
+  ///
+  /// In fr, this message translates to:
+  /// **'Choisissez un objectif pour y ajouter ce montant, ou épargnez librement.'**
+  String get txGoalHelp;
+
+  /// No description provided for @txGoalNoneYet.
+  ///
+  /// In fr, this message translates to:
+  /// **'Vous n’avez pas encore d’objectif. Créez-en un si vous voulez, ou épargnez librement.'**
+  String get txGoalNoneYet;
+
+  /// No description provided for @txGoalNone.
+  ///
+  /// In fr, this message translates to:
+  /// **'Aucun'**
+  String get txGoalNone;
 }
 
 class _AppLocalizationsDelegate

@@ -1929,4 +1929,42 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get forgotPassword => 'Forgot password?';
+
+  @override
+  String statusSavingLeft(String amount, String percent) {
+    return '$amount more to set aside · $percent';
+  }
+
+  @override
+  String get statusSavingDone => 'Savings target reached · well done!';
+
+  @override
+  String statusSavingBeyond(String amount) {
+    return 'Target beaten by $amount · well done!';
+  }
+
+  @override
+  String hintSavingLeft(String amount) {
+    return '$amount more for this month’s savings';
+  }
+
+  @override
+  String get hintSavingDone => 'This month’s savings reached, well done!';
+
+  @override
+  String get txGoalLabel => 'Savings goal';
+
+  @override
+  String get optional => 'optional';
+
+  @override
+  String get txGoalHelp =>
+      'Pick a goal to add this amount to it, or just save freely.';
+
+  @override
+  String get txGoalNoneYet =>
+      'You have no goal yet. Create one if you like, or just save freely.';
+
+  @override
+  String get txGoalNone => 'None';
 }

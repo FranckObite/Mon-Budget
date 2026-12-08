@@ -36,6 +36,10 @@ class Category {
   /// Fixed monthly charge (rent, bills): shown as "payée" rather than with a pace warning.
   final bool fixedCharge;
 
+  /// Money put aside (base « Épargne » category): its amount is a target to
+  /// reach, not a ceiling, so reaching or passing it never raises an alert.
+  bool get isSaving => id == 'epargne';
+
   /// Created by the user (stored in Firestore), as opposed to the base catalog.
   final bool custom;
 
@@ -140,10 +144,11 @@ class ArchivedMonth {
   int get balance => income - spent;
   int get saved => spentByCategory['epargne'] ?? 0;
 
-  /// Categories that went past a defined cap (categories without a cap are not judged).
+  /// Categories that went past a defined cap (categories without a cap are not
+  /// judged; saving more than planned is never "over").
   List<String> get overCategories => [
     for (final e in spentByCategory.entries)
-      if ((caps[e.key] ?? 0) > 0 && e.value > caps[e.key]!) e.key,
+      if (e.key != 'epargne' && (caps[e.key] ?? 0) > 0 && e.value > caps[e.key]!) e.key,
   ];
   int get cappedCount => caps.values.where((v) => v > 0).length;
   int get respectedCount => cappedCount - overCategories.length;

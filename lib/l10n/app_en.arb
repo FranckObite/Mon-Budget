@@ -516,5 +516,15 @@
   "txUpdatedSnack": "Transaction updated",
   "loginTitle": "Log in",
   "loginSub": "Good to see you back!",
-  "forgotPassword": "Forgot password?"
+  "forgotPassword": "Forgot password?",
+  "statusSavingLeft": "{amount} more to set aside · {percent}",
+  "statusSavingDone": "Savings target reached · well done!",
+  "statusSavingBeyond": "Target beaten by {amount} · well done!",
+  "hintSavingLeft": "{amount} more for this month’s savings",
+  "hintSavingDone": "This month’s savings reached, well done!",
+  "txGoalLabel": "Savings goal",
+  "optional": "optional",
+  "txGoalHelp": "Pick a goal to add this amount to it, or just save freely.",
+  "txGoalNoneYet": "You have no goal yet. Create one if you like, or just save freely.",
+  "txGoalNone": "None"
 }

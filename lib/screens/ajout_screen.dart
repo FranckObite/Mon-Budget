@@ -8,6 +8,7 @@ import '../data/models.dart';
 import '../l10n/l10n.dart';
 import '../widgets/category_sheet.dart';
 import '../widgets/common.dart';
+import 'epargne_screen.dart';
 
 /// 2 · Nouvelle opération — saisie rapide, fonctionne hors connexion.
 class AjoutScreen extends StatefulWidget {
@@ -31,6 +32,9 @@ class _AjoutScreenState extends State<AjoutScreen> {
   late String _cat = widget.editing?.categoryId ?? (_type == TxType.expense ? 'alim' : 'salaire');
   _DateChoice _date = _DateChoice.today;
   DateTime? _otherDate;
+
+  /// Savings goal the money goes to (optional, only for the Épargne category).
+  String? _goalId;
 
   /// When correcting an operation, its date is kept unless the user changes it.
   bool _dateTouched = false;
@@ -144,13 +148,33 @@ class _AjoutScreenState extends State<AjoutScreen> {
     if (editing != null) {
       s.updateTransaction(editing.id, type: _type, categoryId: _cat, amount: _value, date: date, hasTime: hasTime, note: _note.text);
     } else {
-      s.addTransaction(type: _type, categoryId: _cat, amount: _value, date: date, hasTime: hasTime, note: _note.text);
+      s.addTransaction(type: _type, categoryId: _cat, amount: _value, date: date, hasTime: hasTime, note: _note.text, goalId: _goal(s)?.id);
     }
+    final goal = editing == null ? _goal(s) : null;
     final messenger = ScaffoldMessenger.of(context);
     final l = context.l10n;
     Navigator.of(context).pop(true);
-    final text = editing != null ? l.txUpdatedSnack : (_isExpense ? l.savedExpenseSnack(money(_value)) : l.savedIncomeSnack(money(_value)));
+    final text = editing != null
+        ? l.txUpdatedSnack
+        : goal != null
+        ? l.depositDoneSnack(money(_value), goal.name)
+        : (_isExpense ? l.savedExpenseSnack(money(_value)) : l.savedIncomeSnack(money(_value)));
     messenger.showSnackBar(SnackBar(content: Text(text)));
+  }
+
+  /// Whether the optional goal choice is offered: a new savings expense.
+  bool _offersGoal(AppState s) => widget.editing == null && _isExpense && s.category(_cat).isSaving;
+
+  /// The chosen goal, if the choice applies and the goal still exists.
+  SavingsGoal? _goal(AppState s) => _offersGoal(s) && _goalId != null ? s.goal(_goalId!) : null;
+
+  /// Opens the « Nouvel objectif » form; the new goal is then selected.
+  Future<void> _createGoal(AppState s) async {
+    final before = {for (final g in s.goals) g.id};
+    await showNewGoalSheet(context);
+    if (!mounted) return;
+    final created = s.goals.where((g) => !before.contains(g.id)).firstOrNull;
+    if (created != null) setState(() => _goalId = created.id);
   }
 
   (String, Color, Color) _hint(AppState s) {
@@ -166,6 +190,10 @@ class _AjoutScreenState extends State<AjoutScreen> {
     final spent = b.spent - counted;
     final after = spent + _value;
     final left = b.cap - after;
+    // Savings: the amount is a target, so the hint encourages instead of warning.
+    if (b.category.isSaving && b.cap > 0) {
+      return after >= b.cap ? (l.hintSavingDone, AppColors.positiveBg, const Color(0xFF0B5E49)) : (l.hintSavingLeft(money(b.cap - after)), teal.$1, teal.$2);
+    }
     if (b.cap > 0 && spent >= b.cap) {
       final txt = spent > b.cap ? l.hintAlreadyOver(money(spent - b.cap)) : l.hintReached;
       return (txt, red.$1, red.$2);
@@ -256,6 +284,10 @@ class _AjoutScreenState extends State<AjoutScreen> {
                         ),
                       ],
                     ),
+                    if (_offersGoal(s)) ...[
+                      const SizedBox(height: 14),
+                      _GoalChoice(goals: s.goals, selected: _goal(s)?.id, accent: accent, onSelect: (id) => setState(() => _goalId = id), onCreate: () => _createGoal(s)),
+                    ],
                     const SizedBox(height: 14),
                     Row(
                       children: [
@@ -363,6 +395,58 @@ class _AjoutScreenState extends State<AjoutScreen> {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Optional choice of the savings goal: « Aucun » (free saving), one of the
+/// goals, or a new one.
+class _GoalChoice extends StatelessWidget {
+  const _GoalChoice({required this.goals, required this.selected, required this.accent, required this.onSelect, required this.onCreate});
+  final List<SavingsGoal> goals;
+  final String? selected;
+  final Color accent;
+  final ValueChanged<String?> onSelect;
+  final VoidCallback onCreate;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text.rich(
+          TextSpan(
+            children: [
+              TextSpan(text: l.txGoalLabel, style: ts(13, weight: FontWeight.w700)),
+              TextSpan(text: ' · ${l.optional}', style: ts(13, color: AppColors.muted)),
+            ],
+          ),
+        ),
+        const SizedBox(height: 4),
+        Text(goals.isEmpty ? l.txGoalNoneYet : l.txGoalHelp, style: ts(12, color: AppColors.muted, height: 1.35)),
+        const SizedBox(height: 10),
+        // One line, scrolled sideways when there are many goals.
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          clipBehavior: Clip.none,
+          child: Row(
+            children: [
+              for (final chip in [
+                PillChip(label: l.txGoalNone, selected: selected == null, radius: 12, activeColor: accent, onTap: () => onSelect(null)),
+                for (final g in goals) PillChip(label: g.name, selected: g.id == selected, radius: 12, activeColor: accent, onTap: () => onSelect(g.id)),
+                PillChip(
+                  label: l.newGoal,
+                  selected: false,
+                  radius: 12,
+                  leading: const AppIcon(AppIcons.plus, size: 16, color: AppColors.teal, strokeWidth: 2.2),
+                  onTap: onCreate,
+                ),
+              ]) ...[chip, const SizedBox(width: 8)],
+            ],
+          ),
+        ),
+      ],
     );
   }
 }

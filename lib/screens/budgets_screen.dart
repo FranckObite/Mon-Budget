@@ -40,7 +40,8 @@ class _BudgetsScreenState extends State<BudgetsScreen> {
     final ratio = budget == 0 ? 0.0 : spent / budget;
     final sorted = [...rows]
       ..sort((a, b) {
-        int rank(CategoryBudget x) => x.level == BudgetLevel.fixedPaid ? -1 : 0;
+        // Paid fixed charges and the savings line go last: nothing to watch.
+        int rank(CategoryBudget x) => x.level == BudgetLevel.fixedPaid || x.category.isSaving ? -1 : 0;
         final r = rank(b).compareTo(rank(a));
         return r != 0 ? r : b.ratio.compareTo(a.ratio);
       });
@@ -273,6 +274,8 @@ class _BudgetRow extends StatelessWidget {
     BudgetLevel.warn90 => l.statusWarn90(fmt(row.left)),
     BudgetLevel.warn70 => l.statusWarn70(fmt(row.left)),
     BudgetLevel.ok => l.statusOk(fmt(row.left), pct(row.ratio)),
+    BudgetLevel.savingOnTrack => l.statusSavingLeft(fmt(row.left), pct(row.ratio)),
+    BudgetLevel.savingDone => row.left < 0 ? l.statusSavingBeyond(fmt(-row.left)) : l.statusSavingDone,
   };
 
   @override

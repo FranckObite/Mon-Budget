@@ -1586,5 +1586,39 @@
   "txUpdatedSnack": "Opération modifiée",
   "loginTitle": "Connexion",
   "loginSub": "Ravi de vous revoir !",
-  "forgotPassword": "Mot de passe oublié ?"
+  "forgotPassword": "Mot de passe oublié ?",
+  "statusSavingLeft": "Encore {amount} à mettre de côté · {percent}",
+  "@statusSavingLeft": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "percent": {
+        "type": "String"
+      }
+    }
+  },
+  "statusSavingDone": "Objectif d’épargne atteint · bravo !",
+  "statusSavingBeyond": "Objectif dépassé de {amount} · bravo !",
+  "@statusSavingBeyond": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "hintSavingLeft": "Encore {amount} pour votre épargne du mois",
+  "@hintSavingLeft": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "hintSavingDone": "Épargne du mois atteinte, bravo !",
+  "txGoalLabel": "Objectif d’épargne",
+  "optional": "facultatif",
+  "txGoalHelp": "Choisissez un objectif pour y ajouter ce montant, ou épargnez librement.",
+  "txGoalNoneYet": "Vous n’avez pas encore d’objectif. Créez-en un si vous voulez, ou épargnez librement.",
+  "txGoalNone": "Aucun"
 }

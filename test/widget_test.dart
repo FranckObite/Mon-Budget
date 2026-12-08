@@ -799,4 +799,118 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   });
+
+  group('savings line of the budget', () {
+    test('reaching or passing the Épargne amount is good news, never an alert', () {
+      final store = FakeStore();
+      final s = newAccount(store);
+      s.saveBudget(global: 200000 * u, caps: {'epargne': 30000 * u, 'loisirs': 10000 * u}, repeat: false);
+      s.addTransaction(type: TxType.expense, categoryId: 'epargne', amount: 30000 * u, date: s.now, hasTime: true);
+      final saving = s.budgets.firstWhere((b) => b.category.id == 'epargne');
+      expect(saving.level, BudgetLevel.savingDone);
+      expect(s.watched, isEmpty);
+      s.addTransaction(type: TxType.expense, categoryId: 'epargne', amount: 5000 * u, date: s.now, hasTime: true);
+      expect(s.watched, isEmpty, reason: 'saving more than planned is not "over"');
+      s.addTransaction(type: TxType.expense, categoryId: 'loisirs', amount: 12000 * u, date: s.now, hasTime: true);
+      expect(s.watched.map((b) => b.category.id), ['loisirs'], reason: 'other categories still warn');
+    });
+
+    test('a closed month does not count extra savings as a missed budget', () {
+      final a = ArchivedMonth(year: 2026, month: 10, incomeByCategory: const {}, spentByCategory: {'epargne': 40000 * u, 'loisirs': 5000 * u}, caps: {'epargne': 30000 * u, 'loisirs': 10000 * u});
+      expect(a.overCategories, isEmpty);
+      expect(a.respectedCount, 2);
+    });
+
+    testWidgets('budgets screen: savings reached is shown in green, not in « À surveiller »', (tester) async {
+      tester.view.physicalSize = const Size(390 * 3, 844 * 3);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+      final s = AppState.demo();
+      s.saveBudget(global: s.globalBudget, caps: {...s.caps, 'epargne': 25000 * u}, repeat: false);
+      HomeShell.tab.value = 1;
+      await tester.pumpWidget(MonBudgetApp(state: s, initialRoute: Routes.home));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Objectif d’épargne atteint'), findsOneWidget);
+      expect(s.watched.any((b) => b.category.isSaving), isFalse);
+    });
+  });
+
+  group('new operation: optional savings goal', () {
+    test('a savings expense sent to a goal also fills the goal; without one it does not', () {
+      final store = FakeStore();
+      final s = newAccount(store);
+      s.addGoal(name: 'Fonds de sécurité', target: 360000 * u, style: 'secu');
+      final g = s.goals.single;
+      s.addTransaction(type: TxType.expense, categoryId: 'epargne', amount: 30000 * u, date: s.now, hasTime: true, goalId: g.id);
+      expect(g.saved, 30000 * u);
+      final t = s.allTransactions.single;
+      expect((t.goalId, t.label, s.goalOf(t)), (g.id, 'Versement · Fonds de sécurité', g));
+      expect(store.writes.last, 'contribute:Fonds de sécurité:30000');
+      s.addTransaction(type: TxType.expense, categoryId: 'epargne', amount: 10000 * u, date: s.now, hasTime: true);
+      expect(g.saved, 30000 * u, reason: 'free saving, no goal');
+      s.addTransaction(type: TxType.expense, categoryId: 'alim', amount: 2000 * u, date: s.now, hasTime: true, goalId: g.id);
+      expect(g.saved, 30000 * u, reason: 'only savings expenses go to a goal');
+    });
+
+    Future<AppState> openAjout(WidgetTester tester, AppState s) async {
+      tester.view.physicalSize = const Size(390 * 3, 844 * 3);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(MonBudgetApp(state: s, initialRoute: Routes.home));
+      await tester.pumpAndSettle();
+      tester.state<NavigatorState>(find.byType(Navigator)).pushNamed(Routes.ajout);
+      await tester.pumpAndSettle();
+      return s;
+    }
+
+    Future<void> typeAmount(WidgetTester tester, List<String> keys) async {
+      for (final k in keys) {
+        final key = find.descendant(of: find.byKey(const Key('ajout-scroll')), matching: find.text(k)).last;
+        await tester.ensureVisible(key);
+        await tester.tap(key);
+        await tester.pump();
+      }
+    }
+
+    testWidgets('the choice only shows for Épargne, « Aucun » by default, then a goal', (tester) async {
+      final s = await openAjout(tester, AppState.demo());
+      expect(find.textContaining('Objectif d’épargne', findRichText: true), findsNothing);
+      await tester.tap(find.text('Épargne'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Objectif d’épargne', findRichText: true), findsOneWidget);
+      final g = s.goals.first;
+      final saved = g.saved;
+      await tester.tap(find.text(g.name));
+      await tester.pumpAndSettle();
+      await typeAmount(tester, ['5', '000']);
+      final save = find.text('Enregistrer la dépense');
+      await tester.ensureVisible(save);
+      await tester.tap(save);
+      await tester.pumpAndSettle();
+      expect(g.saved, saved + 5000 * u);
+      expect(find.textContaining('versés sur « ${g.name} »'), findsOneWidget);
+    });
+
+    testWidgets('no goal yet: one can be created from the form, then it is selected', (tester) async {
+      final s = await openAjout(tester, newAccount(FakeStore()));
+      await tester.tap(find.text('Épargne'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('pas encore d’objectif'), findsOneWidget);
+      await tester.tap(find.text('Nouvel objectif'));
+      await tester.pumpAndSettle();
+      final sheetFields = find.descendant(of: find.byType(BottomSheet), matching: find.byType(TextField));
+      await tester.enterText(sheetFields.at(0), 'Fonds de sécurité');
+      await tester.enterText(sheetFields.at(1), '360 000');
+      await tester.tap(find.text('Créer l’objectif'));
+      await tester.pumpAndSettle();
+      final g = s.goals.single;
+      await typeAmount(tester, ['3', '0', '0', '0', '0']);
+      final save = find.text('Enregistrer la dépense');
+      await tester.ensureVisible(save);
+      await tester.tap(save);
+      await tester.pumpAndSettle();
+      expect(g.saved, 30000 * u, reason: 'the new goal was selected');
+      expect(tester.takeException(), isNull);
+    });
+  });
 }

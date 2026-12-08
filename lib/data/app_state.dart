@@ -10,7 +10,9 @@ import 'catalog.dart';
 import 'demo_data.dart';
 import 'models.dart';
 
-enum BudgetLevel { ok, warn70, warn90, over, fixedPaid }
+/// [savingOnTrack] / [savingDone]: the « Épargne » line, whose amount is a
+/// target (never an alert).
+enum BudgetLevel { ok, warn70, warn90, over, fixedPaid, savingOnTrack, savingDone }
 
 class CategoryBudget {
   const CategoryBudget(this.category, this.spent, this.cap);
@@ -24,6 +26,7 @@ class CategoryBudget {
   int get left => cap - spent;
 
   BudgetLevel get level {
+    if (category.isSaving && cap > 0) return spent >= cap ? BudgetLevel.savingDone : BudgetLevel.savingOnTrack;
     if (category.fixedCharge && spent >= cap && cap > 0) return BudgetLevel.fixedPaid;
     if (ratio > 1) return BudgetLevel.over;
     if (ratio >= 0.9) return BudgetLevel.warn90;
@@ -504,11 +507,15 @@ class AppState extends ChangeNotifier implements RemoteListener {
 
   String _newId() => _remote?.newId() ?? 'local-${_idSeq++}';
 
-  void addTransaction({required TxType type, required String categoryId, required int amount, required DateTime date, required bool hasTime, String note = ''}) {
+  /// Records an operation. A savings expense can optionally go to a goal
+  /// ([goalId]): it is then also added to that goal, like a deposit made from
+  /// the Épargne tab.
+  void addTransaction({required TxType type, required String categoryId, required int amount, required DateTime date, required bool hasTime, String note = '', String? goalId}) {
     final cat = category(categoryId);
+    final g = type == TxType.expense && cat.isSaving && goalId != null ? goal(goalId) : null;
     final t = Transaction(
       id: _newId(),
-      label: note.trim().isEmpty ? cat.name : note.trim(),
+      label: note.trim().isNotEmpty ? note.trim() : (g != null ? tr.goalDepositLabel(g.name) : cat.name),
       categoryId: categoryId,
       amount: amount,
       type: type,
@@ -516,12 +523,18 @@ class AppState extends ChangeNotifier implements RemoteListener {
       hasTime: hasTime,
       note: note.trim(),
       pendingSync: true,
+      goalId: g?.id,
     );
     _pinCurrency();
     _txs.add(t);
+    if (g != null) g.saved += amount;
     _notificationsRead = false;
     notifyListeners();
-    _remote?.putTransaction(t);
+    if (g != null) {
+      _remote?.contribute(g, amount, t);
+    } else {
+      _remote?.putTransaction(t);
+    }
   }
 
   Future<void> syncNow() async {
