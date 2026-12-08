@@ -1967,4 +1967,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get txGoalNone => 'None';
+
+  @override
+  String get budgetRowAddHint => 'add a transaction in this category';
+
+  @override
+  String get budgetRowHistoryHint => 'see this category’s transactions';
 }

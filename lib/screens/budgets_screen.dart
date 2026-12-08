@@ -9,6 +9,7 @@ import '../app/theme.dart';
 import '../data/app_state.dart';
 import '../l10n/l10n.dart';
 import '../widgets/common.dart';
+import 'historique_screen.dart';
 
 enum _Filter { all, watch, ok }
 
@@ -180,7 +181,21 @@ class _BudgetsScreenState extends State<BudgetsScreen> {
                 padding: const EdgeInsets.all(24),
                 child: Text(l.noCategoryInFilter, style: ts(14, color: AppColors.muted)),
               ),
-            for (final r in visible) ...[_BudgetRow(row: r, marker: archived == null ? s.monthElapsed : null, mask: s.mask), const SizedBox(height: 10)],
+            for (final r in visible) ...[
+              _BudgetRow(
+                row: r,
+                marker: archived == null ? s.monthElapsed : null,
+                mask: s.mask,
+                // Tap: record an operation in this category (current month only).
+                onAdd: archived == null ? () => Navigator.of(context).pushNamed(Routes.ajout, arguments: r.category) : null,
+                // Long press: the operations of this category for the month shown.
+                onHistory: () => Navigator.of(context).pushNamed(
+                  Routes.historique,
+                  arguments: HistoryFilter(categoryId: r.category.id, year: viewed.year, month: viewed.month),
+                ),
+              ),
+              const SizedBox(height: 10),
+            ],
           ],
         ),
         if (last != null)
@@ -263,10 +278,14 @@ class _RingPainter extends CustomPainter {
 }
 
 class _BudgetRow extends StatelessWidget {
-  const _BudgetRow({required this.row, required this.marker, required this.mask});
+  const _BudgetRow({required this.row, required this.marker, required this.mask, required this.onAdd, required this.onHistory});
   final CategoryBudget row;
   final double? marker;
   final String Function(String) mask;
+
+  /// Null on past months: nothing is recorded in a closed month.
+  final VoidCallback? onAdd;
+  final VoidCallback onHistory;
 
   String _status(AppLocalizations l) => switch (row.level) {
     BudgetLevel.fixedPaid => l.statusFixedPaid,
@@ -280,43 +299,60 @@ class _BudgetRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return AppCard(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-      child: Column(
-        children: [
-          Row(
-            children: [
-              IconTile.category(row.category, size: 40, radius: 12),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+    final l = context.l10n;
+    return Semantics(
+      onTapHint: onAdd == null ? null : l.budgetRowAddHint,
+      onLongPressHint: l.budgetRowHistoryHint,
+      child: AppCard(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        onTap: onAdd,
+        onLongPress: onHistory,
+        child: Column(
+          children: [
+            Row(
+              children: [
+                IconTile.category(row.category, size: 40, radius: 12),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(row.category.name, style: ts(15, weight: FontWeight.w700)),
+                      const SizedBox(height: 2),
+                      Text(
+                        mask(_status(context.l10n)),
+                        style: ts(12, weight: FontWeight.w600, color: levelTextColor(row.level), tabular: true),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
-                    Text(row.category.name, style: ts(15, weight: FontWeight.w700)),
-                    const SizedBox(height: 2),
+                    Text(mask(fmt(row.spent)), style: ts(14, weight: FontWeight.w700, tabular: true)),
                     Text(
-                      mask(_status(context.l10n)),
-                      style: ts(12, weight: FontWeight.w600, color: levelTextColor(row.level), tabular: true),
+                      context.l10n.ofAmount(mask(fmt(row.cap))),
+                      style: ts(12, weight: FontWeight.w500, color: AppColors.muted, tabular: true),
                     ),
                   ],
                 ),
-              ),
-              const SizedBox(width: 8),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Text(mask(fmt(row.spent)), style: ts(14, weight: FontWeight.w700, tabular: true)),
-                  Text(
-                    context.l10n.ofAmount(mask(fmt(row.cap))),
-                    style: ts(12, weight: FontWeight.w500, color: AppColors.muted, tabular: true),
+                if (onAdd != null) ...[
+                  const SizedBox(width: 10),
+                  // Discreet sign that the line opens « Nouvelle opération ».
+                  Container(
+                    width: 26,
+                    height: 26,
+                    decoration: const BoxDecoration(color: AppColors.fill, shape: BoxShape.circle),
+                    child: const Center(child: AppIcon(AppIcons.plus, size: 14, color: AppColors.muted, strokeWidth: 2.2)),
                   ),
                 ],
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          ProgressTrack(value: row.ratio, color: levelColor(row.level), marker: marker),
-        ],
+              ],
+            ),
+            const SizedBox(height: 10),
+            ProgressTrack(value: row.ratio, color: levelColor(row.level), marker: marker),
+          ],
+        ),
       ),
     );
   }

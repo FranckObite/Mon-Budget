@@ -913,4 +913,62 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   });
+
+  group('budget lines: tap to add, long press for the history', () {
+    Future<AppState> openBudgets(WidgetTester tester) async {
+      tester.view.physicalSize = const Size(390 * 3, 844 * 3);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+      final s = AppState.demo();
+      HomeShell.tab.value = 1;
+      await tester.pumpWidget(MonBudgetApp(state: s, initialRoute: Routes.home));
+      await tester.pumpAndSettle();
+      return s;
+    }
+
+    testWidgets('tap: « Nouvelle opération » opens on that category', (tester) async {
+      final s = await openBudgets(tester);
+      await tester.tap(find.text('Communication & Internet'));
+      await tester.pumpAndSettle();
+      expect(find.text('Nouvelle opération'), findsOneWidget);
+      final before = {for (final t in s.allTransactions) t.id};
+      for (final k in ['2', '000']) {
+        final key = find.descendant(of: find.byKey(const Key('ajout-scroll')), matching: find.text(k)).last;
+        await tester.ensureVisible(key);
+        await tester.tap(key);
+        await tester.pump();
+      }
+      final save = find.text('Enregistrer la dépense');
+      await tester.ensureVisible(save);
+      await tester.tap(save);
+      await tester.pumpAndSettle();
+      final added = s.allTransactions.where((t) => !before.contains(t.id)).single;
+      expect((added.categoryId, added.amount), ('comm', 2000 * u));
+    });
+
+    testWidgets('long press: the operations of that category only', (tester) async {
+      final s = await openBudgets(tester);
+      await tester.longPress(find.text('Loisirs'));
+      await tester.pumpAndSettle();
+      expect(find.text('Historique'), findsOneWidget);
+      final loisirs = s.monthTransactions().where((t) => t.categoryId == 'loisirs').toList();
+      final other = s.monthTransactions().firstWhere((t) => t.categoryId != 'loisirs');
+      expect(loisirs, isNotEmpty);
+      expect(find.text(loisirs.first.label), findsOneWidget);
+      expect(find.text(other.label), findsNothing);
+    });
+
+    testWidgets('past month: no « + » and a tap opens nothing', (tester) async {
+      await openBudgets(tester);
+      await tester.tap(find.bySemanticsLabel('Mois précédent'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Loisirs'));
+      await tester.pumpAndSettle();
+      expect(find.text('Nouvelle opération'), findsNothing);
+      await tester.longPress(find.text('Loisirs'));
+      await tester.pumpAndSettle();
+      expect(find.text('Historique'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  });
 }

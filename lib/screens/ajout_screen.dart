@@ -12,7 +12,10 @@ import 'epargne_screen.dart';
 
 /// 2 · Nouvelle opération — saisie rapide, fonctionne hors connexion.
 class AjoutScreen extends StatefulWidget {
-  const AjoutScreen({super.key, this.initialType = TxType.expense, this.editing});
+  const AjoutScreen({super.key, this.initialType = TxType.expense, this.initialCategory, this.editing});
+
+  /// Category selected on opening (tap on a budget line); still changeable.
+  final String? initialCategory;
 
   /// Tab shown on opening: the home cards open it on Revenu or Dépense.
   final TxType initialType;
@@ -29,7 +32,7 @@ enum _DateChoice { today, yesterday, other }
 class _AjoutScreenState extends State<AjoutScreen> {
   late TxType _type = widget.editing?.type ?? widget.initialType;
   late String _amount = widget.editing == null ? '' : Money.toMajor(widget.editing!.amount).toString();
-  late String _cat = widget.editing?.categoryId ?? (_type == TxType.expense ? 'alim' : 'salaire');
+  late String _cat = widget.editing?.categoryId ?? widget.initialCategory ?? (_type == TxType.expense ? 'alim' : 'salaire');
   _DateChoice _date = _DateChoice.today;
   DateTime? _otherDate;
 

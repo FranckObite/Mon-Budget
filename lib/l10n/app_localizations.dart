@@ -3259,6 +3259,18 @@ abstract class AppLocalizations {
   /// In fr, this message translates to:
   /// **'Aucun'**
   String get txGoalNone;
+
+  /// No description provided for @budgetRowAddHint.
+  ///
+  /// In fr, this message translates to:
+  /// **'ajouter une opération dans cette catégorie'**
+  String get budgetRowAddHint;
+
+  /// No description provided for @budgetRowHistoryHint.
+  ///
+  /// In fr, this message translates to:
+  /// **'voir les opérations de cette catégorie'**
+  String get budgetRowHistoryHint;
 }
 
 class _AppLocalizationsDelegate

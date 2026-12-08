@@ -9,13 +9,14 @@ import '../l10n/l10n.dart';
 
 /// White rounded card.
 class AppCard extends StatelessWidget {
-  const AppCard({super.key, required this.child, this.padding = const EdgeInsets.all(16), this.radius = 20, this.color = AppColors.surface, this.onTap, this.border});
+  const AppCard({super.key, required this.child, this.padding = const EdgeInsets.all(16), this.radius = 20, this.color = AppColors.surface, this.onTap, this.onLongPress, this.border});
 
   final Widget child;
   final EdgeInsetsGeometry padding;
   final double radius;
   final Color color;
   final VoidCallback? onTap;
+  final VoidCallback? onLongPress;
   final BoxBorder? border;
 
   @override
@@ -26,10 +27,10 @@ class AppCard extends StatelessWidget {
       decoration: BoxDecoration(color: color, borderRadius: shape, border: border ?? (color == AppColors.surface ? Border.all(color: AppColors.hairline) : null)),
       child: Padding(padding: padding, child: child),
     );
-    if (onTap == null) return Material(color: Colors.transparent, child: content);
+    if (onTap == null && onLongPress == null) return Material(color: Colors.transparent, child: content);
     return Material(
       color: Colors.transparent,
-      child: InkWell(borderRadius: shape, onTap: onTap, child: content),
+      child: InkWell(borderRadius: shape, onTap: onTap, onLongPress: onLongPress, child: content),
     );
   }
 }

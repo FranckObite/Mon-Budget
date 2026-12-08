@@ -1620,5 +1620,7 @@
   "optional": "facultatif",
   "txGoalHelp": "Choisissez un objectif pour y ajouter ce montant, ou épargnez librement.",
   "txGoalNoneYet": "Vous n’avez pas encore d’objectif. Créez-en un si vous voulez, ou épargnez librement.",
-  "txGoalNone": "Aucun"
+  "txGoalNone": "Aucun",
+  "budgetRowAddHint": "ajouter une opération dans cette catégorie",
+  "budgetRowHistoryHint": "voir les opérations de cette catégorie"
 }

@@ -1975,4 +1975,10 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get txGoalNone => 'Aucun';
+
+  @override
+  String get budgetRowAddHint => 'ajouter une opération dans cette catégorie';
+
+  @override
+  String get budgetRowHistoryHint => 'voir les opérations de cette catégorie';
 }

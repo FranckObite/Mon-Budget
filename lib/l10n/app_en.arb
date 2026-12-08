@@ -526,5 +526,7 @@
   "optional": "optional",
   "txGoalHelp": "Pick a goal to add this amount to it, or just save freely.",
   "txGoalNoneYet": "You have no goal yet. Create one if you like, or just save freely.",
-  "txGoalNone": "None"
+  "txGoalNone": "None",
+  "budgetRowAddHint": "add a transaction in this category",
+  "budgetRowHistoryHint": "see this category’s transactions"
 }

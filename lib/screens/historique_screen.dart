@@ -12,9 +12,21 @@ import 'accueil_screen.dart';
 
 enum _TypeFilter { all, expense, income }
 
+/// Opens the history on one category and/or one month (long press on a
+/// budget line).
+class HistoryFilter {
+  const HistoryFilter({this.categoryId, this.year, this.month});
+  final String? categoryId;
+  final int? year;
+  final int? month;
+}
+
 /// 7 · Historique — toutes les opérations du mois (spec 3.5 « Historique financier »).
 class HistoriqueScreen extends StatefulWidget {
-  const HistoriqueScreen({super.key});
+  const HistoriqueScreen({super.key, this.filter});
+
+  /// Category pre-selected and month shown (default: all, current month).
+  final HistoryFilter? filter;
 
   @override
   State<HistoriqueScreen> createState() => _HistoriqueScreenState();
@@ -22,7 +34,7 @@ class HistoriqueScreen extends StatefulWidget {
 
 class _HistoriqueScreenState extends State<HistoriqueScreen> {
   _TypeFilter _type = _TypeFilter.all;
-  String? _categoryId;
+  late String? _categoryId = widget.filter?.categoryId;
   String _query = '';
 
   Future<void> _pickCategory(AppState s) async {
@@ -59,7 +71,12 @@ class _HistoriqueScreenState extends State<HistoriqueScreen> {
     final s = AppScope.of(context);
     final l = context.l10n;
     final q = _query.trim().toLowerCase();
-    final txs = s.monthTransactions().where((t) {
+    final y = widget.filter?.year ?? s.year;
+    final m = widget.filter?.month ?? s.month;
+    final monthTxs = s.monthTransactions(y, m);
+    final income = monthTxs.where((t) => !t.isExpense).fold(0, (a, t) => a + t.amount);
+    final expense = monthTxs.where((t) => t.isExpense).fold(0, (a, t) => a + t.amount);
+    final txs = monthTxs.where((t) {
       if (_type == _TypeFilter.expense && !t.isExpense) return false;
       if (_type == _TypeFilter.income && t.isExpense) return false;
       if (_categoryId != null && t.categoryId != _categoryId) return false;
@@ -143,15 +160,15 @@ class _HistoriqueScreenState extends State<HistoriqueScreen> {
               child: Column(
                 children: [
                   Text(
-                    monthLabel(s.year, s.month),
+                    monthLabel(y, m),
                     style: ts(15, weight: FontWeight.w700, color: Colors.white),
                   ),
                   const SizedBox(height: 12),
                   Row(
                     children: [
-                      _SummaryCell(label: l.homeIncome, value: s.mask(fmtSigned(s.income)), color: AppColors.heroBar),
-                      _SummaryCell(label: l.homeExpenses, value: s.mask(fmtSigned(-s.expense)), color: const Color(0xFFFFB4A6)),
-                      _SummaryCell(label: l.balance, value: s.mask(fmtSigned(s.balance)), color: Colors.white),
+                      _SummaryCell(label: l.homeIncome, value: s.mask(fmtSigned(income)), color: AppColors.heroBar),
+                      _SummaryCell(label: l.homeExpenses, value: s.mask(fmtSigned(-expense)), color: const Color(0xFFFFB4A6)),
+                      _SummaryCell(label: l.balance, value: s.mask(fmtSigned(income - expense)), color: Colors.white),
                     ],
                   ),
                 ],
