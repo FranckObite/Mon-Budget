@@ -6,7 +6,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:mon_budget/app/currency.dart';
 import 'package:mon_budget/app/format.dart';
 import 'package:mon_budget/app/router.dart';
-import 'package:mon_budget/app/theme.dart';
 import 'package:mon_budget/data/app_state.dart';
 import 'package:mon_budget/data/catalog.dart';
 import 'package:mon_budget/data/models.dart';
@@ -975,7 +974,7 @@ void main() {
   });
 
   group('colour of the phone navigation bar', () {
-    testWidgets('white with a thin line on every screen', (tester) async {
+    testWidgets('white, with no line, on every screen', (tester) async {
       debugDefaultTargetPlatformOverride = TargetPlatform.android;
       addTearDown(() => debugDefaultTargetPlatformOverride = null);
       tester.view.physicalSize = const Size(390 * 3, 844 * 3);
@@ -987,9 +986,8 @@ void main() {
       for (final route in [Routes.onboarding, Routes.connexion, Routes.home, Routes.ajout]) {
         await tester.pumpWidget(MonBudgetApp(key: ValueKey(route), state: AppState.demo(), initialRoute: route));
         await tester.pumpAndSettle();
-        final strip = tester.widget<DecoratedBox>(find.byKey(const Key('system-nav-strip')));
-        final d = strip.decoration as BoxDecoration;
-        expect((d.color, (d.border! as Border).top.color), (Colors.white, AppColors.border), reason: route);
+        final strip = tester.widget<ColoredBox>(find.byKey(const Key('system-nav-strip')));
+        expect(strip.color, Colors.white, reason: route);
         expect(tester.getSize(find.byKey(const Key('system-nav-strip'))).height, 48, reason: route);
       }
       debugDefaultTargetPlatformOverride = null;
