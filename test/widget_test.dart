@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show debugDefaultTargetPlatformOverride;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -5,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:mon_budget/app/currency.dart';
 import 'package:mon_budget/app/format.dart';
 import 'package:mon_budget/app/router.dart';
+import 'package:mon_budget/app/theme.dart';
 import 'package:mon_budget/data/app_state.dart';
 import 'package:mon_budget/data/catalog.dart';
 import 'package:mon_budget/data/models.dart';
@@ -969,6 +971,28 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Historique'), findsOneWidget);
       expect(tester.takeException(), isNull);
+    });
+  });
+
+  group('colour of the phone navigation bar', () {
+    testWidgets('white with a thin line on every screen', (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      tester.view.physicalSize = const Size(390 * 3, 844 * 3);
+      tester.view.devicePixelRatio = 3;
+      tester.view.viewPadding = const FakeViewPadding(bottom: 48 * 3);
+      tester.view.padding = const FakeViewPadding(bottom: 48 * 3);
+      addTearDown(tester.view.reset);
+      HomeShell.tab.value = 0;
+      for (final route in [Routes.onboarding, Routes.connexion, Routes.home, Routes.ajout]) {
+        await tester.pumpWidget(MonBudgetApp(key: ValueKey(route), state: AppState.demo(), initialRoute: route));
+        await tester.pumpAndSettle();
+        final strip = tester.widget<DecoratedBox>(find.byKey(const Key('system-nav-strip')));
+        final d = strip.decoration as BoxDecoration;
+        expect((d.color, (d.border! as Border).top.color), (Colors.white, AppColors.border), reason: route);
+        expect(tester.getSize(find.byKey(const Key('system-nav-strip'))).height, 48, reason: route);
+      }
+      debugDefaultTargetPlatformOverride = null;
     });
   });
 }
