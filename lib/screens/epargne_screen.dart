@@ -26,7 +26,8 @@ class EpargneScreen extends StatelessWidget {
     final showTip = safety != null && !s.savingTipDismissed && s.hasBudget && s.budgetLeft >= _tipAmount * 2;
 
     return PageScroll(
-      children: [
+      // Title and « Total épargné » stay in place; the tip and goals scroll.
+      header: [
         PageTitle(
           l.navSavings,
           action: SquareIconButton(icon: AppIcons.plus, label: l.createGoal, bg: AppColors.navy, fg: Colors.white, iconSize: 22, strokeWidth: 2.2, onTap: () => showNewGoalSheet(context)),
@@ -70,6 +71,8 @@ class EpargneScreen extends StatelessWidget {
             ],
           ),
         ),
+      ],
+      children: [
         if (showTip)
           AppCard(
             border: Border.all(color: const Color(0xFF9FC9D1)),

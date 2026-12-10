@@ -32,7 +32,8 @@ class _StatsScreenState extends State<StatsScreen> {
     final maxFlow = math.max(1, math.max(d.income, d.expense));
 
     return PageScroll(
-      children: [
+      // Title and the Semaine / Mois / Année tabs stay in place.
+      header: [
         PageTitle(
           l.statistics,
           action: SquareIconButton(icon: AppIcons.download, label: l.exportAndArchives, onTap: () => Navigator.of(context).pushNamed(Routes.export)),
@@ -43,6 +44,8 @@ class _StatsScreenState extends State<StatsScreen> {
           bg: AppColors.segmentBg,
           onChanged: (p) => setState(() => _period = p),
         ),
+      ],
+      children: [
         AppCard(
           radius: 24,
           padding: const EdgeInsets.all(18),

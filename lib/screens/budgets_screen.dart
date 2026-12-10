@@ -55,7 +55,9 @@ class _BudgetsScreenState extends State<BudgetsScreen> {
     final last = s.lastClosedMonth;
 
     return PageScroll(
-      children: [
+      // Title, month, summary, filters and column titles stay in place; only
+      // the category lines scroll.
+      header: [
         PageTitle(
           l.navBudgets,
           action: SquareIconButton(
@@ -174,6 +176,8 @@ class _BudgetsScreenState extends State<BudgetsScreen> {
             ],
           ),
         ),
+      ],
+      children: [
         Column(
           children: [
             if (visible.isEmpty)

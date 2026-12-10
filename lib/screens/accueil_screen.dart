@@ -20,9 +20,9 @@ class AccueilScreen extends StatelessWidget {
     final l = context.l10n;
     final watched = s.watched;
     return PageScroll(
+      // Name, eye, bell and the « Budget restant » card stay in place.
+      header: [_Header(state: s), _HeroCard(state: s)],
       children: [
-        _Header(state: s),
-        _HeroCard(state: s),
         Row(
           children: [
             Expanded(

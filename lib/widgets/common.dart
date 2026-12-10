@@ -633,21 +633,110 @@ Color levelTextColor(BudgetLevel level) => switch (level) {
 
 /// Scrollable page body with the mockup paddings.
 class PageScroll extends StatelessWidget {
-  const PageScroll({super.key, required this.children, this.gap = 16, this.bottom = 32});
+  const PageScroll({super.key, required this.children, this.header = const [], this.gap = 16, this.bottom = 32});
   final List<Widget> children;
+
+  /// Blocks that stay in place at the top (title bar, summary card…); only
+  /// [children] scroll, below them.
+  final List<Widget> header;
   final double gap;
   final double bottom;
 
   @override
   Widget build(BuildContext context) {
+    final list = ListView.separated(
+      padding: EdgeInsets.fromLTRB(20, header.isEmpty ? 12 : gap, 20, bottom),
+      itemCount: children.length,
+      separatorBuilder: (_, _) => SizedBox(height: gap),
+      itemBuilder: (_, i) => children[i],
+    );
+    if (header.isEmpty) return SafeArea(bottom: false, child: list);
     return SafeArea(
       bottom: false,
-      child: ListView.separated(
-        padding: EdgeInsets.fromLTRB(20, 12, 20, bottom),
-        itemCount: children.length,
-        separatorBuilder: (_, _) => SizedBox(height: gap),
-        itemBuilder: (_, i) => children[i],
+      child: FixedHeader(
+        header: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (final (i, h) in header.indexed) ...[if (i > 0) SizedBox(height: gap), h],
+            ],
+          ),
+        ),
+        body: list,
       ),
+    );
+  }
+}
+
+/// A fixed [header] above a scrolling [body]. A thin line appears under the
+/// header once the body is scrolled, so the content visibly passes beneath it.
+class FixedHeader extends StatefulWidget {
+  const FixedHeader({super.key, required this.header, required this.body});
+  final Widget header;
+  final Widget body;
+
+  @override
+  State<FixedHeader> createState() => _FixedHeaderState();
+}
+
+class _FixedHeaderState extends State<FixedHeader> {
+  bool _scrolled = false;
+
+  /// Below this height (small phone, keyboard open) the header scrolls away
+  /// with the content, so the list always keeps room.
+  static const minHeight = 560.0;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, box) {
+        if (box.maxHeight < minHeight) {
+          return NestedScrollView(headerSliverBuilder: (_, _) => [SliverToBoxAdapter(child: widget.header)], body: widget.body);
+        }
+        return _fixed();
+      },
+    );
+  }
+
+  Widget _fixed() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        widget.header,
+        Expanded(
+          child: Stack(
+            children: [
+              NotificationListener<ScrollUpdateNotification>(
+                onNotification: (n) {
+                  final scrolled = n.depth == 0 && n.metrics.axis == Axis.vertical && n.metrics.pixels > 0;
+                  if (n.depth == 0 && n.metrics.axis == Axis.vertical && scrolled != _scrolled) setState(() => _scrolled = scrolled);
+                  return false;
+                },
+                child: widget.body,
+              ),
+              // Soft shadow under the header while content scrolls beneath it.
+              Positioned(
+                left: 0,
+                right: 0,
+                top: 0,
+                child: IgnorePointer(
+                  child: AnimatedOpacity(
+                    opacity: _scrolled ? 1 : 0,
+                    duration: const Duration(milliseconds: 150),
+                    child: Container(
+                      height: 8,
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [AppColors.ink.withValues(alpha: 0.06), AppColors.ink.withValues(alpha: 0)]),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }

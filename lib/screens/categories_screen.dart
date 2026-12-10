@@ -32,62 +32,80 @@ class CategoriesScreen extends StatelessWidget {
       body: SafeArea(
         child: Column(
           children: [
+            // Title and the intro card stay in place; the lists scroll.
             Expanded(
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
-                children: [
-                  BackHeader(title: l.myCategories),
-                  const SizedBox(height: 14),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                    decoration: BoxDecoration(color: AppColors.tealSoft, borderRadius: BorderRadius.circular(16)),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const AppIcon(AppIcons.bulb, size: 18, color: AppColors.tealInk),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Text(
-                            l.myCategoriesIntro,
-                            style: ts(12, color: AppColors.tealInk, height: 1.45),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  _Group(
-                    title: l.myCategoriesCount(active.length),
-                    children: active.isEmpty
-                        ? [
-                            Padding(
-                              padding: const EdgeInsets.symmetric(vertical: 16),
-                              child: Text(l.noCustomYet, style: ts(13, color: AppColors.muted, height: 1.45)),
+              child: FixedHeader(
+                header: Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      BackHeader(title: l.myCategories),
+                      const SizedBox(height: 14),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                        decoration: BoxDecoration(color: AppColors.tealSoft, borderRadius: BorderRadius.circular(16)),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const AppIcon(AppIcons.bulb, size: 18, color: AppColors.tealInk),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Text(l.myCategoriesIntro, style: ts(12, color: AppColors.tealInk, height: 1.45)),
                             ),
-                          ]
-                        : [for (final c in active) _CategoryRow(category: c)],
+                          ],
+                        ),
+                      ),
+                    ],
                   ),
-                  if (archived.isNotEmpty) _Group(title: l.archivedGroup, children: [for (final c in archived) _CategoryRow(category: c)]),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(4, 18, 4, 8),
-                    child: Text(l.baseCategories, style: ts(13, weight: FontWeight.w700, color: AppColors.muted)),
-                  ),
-                  AppCard(
-                    radius: 22,
-                    padding: const EdgeInsets.all(14),
-                    child: Wrap(
-                      spacing: 6,
-                      runSpacing: 6,
-                      children: [
-                        for (final c in [...Catalog.expenseCategories, ...Catalog.incomeCategories])
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                            decoration: BoxDecoration(color: AppColors.fill, borderRadius: BorderRadius.circular(999)),
-                            child: Text(c.shortLabel, style: ts(12, weight: FontWeight.w600, color: AppColors.slate)),
-                          ),
-                      ],
+                ),
+                body: ListView(
+                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+                  children: [
+                    _Group(
+                      title: l.myCategoriesCount(active.length),
+                      children: active.isEmpty
+                          ? [
+                              Padding(
+                                padding: const EdgeInsets.symmetric(vertical: 16),
+                                child: Text(l.noCustomYet, style: ts(13, color: AppColors.muted, height: 1.45)),
+                              ),
+                            ]
+                          : [for (final c in active) _CategoryRow(category: c)],
                     ),
-                  ),
-                ],
+                    if (archived.isNotEmpty)
+                      _Group(
+                        title: l.archivedGroup,
+                        children: [for (final c in archived) _CategoryRow(category: c)],
+                      ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(4, 18, 4, 8),
+                      child: Text(
+                        l.baseCategories,
+                        style: ts(13, weight: FontWeight.w700, color: AppColors.muted),
+                      ),
+                    ),
+                    AppCard(
+                      radius: 22,
+                      padding: const EdgeInsets.all(14),
+                      child: Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        children: [
+                          for (final c in [...Catalog.expenseCategories, ...Catalog.incomeCategories])
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                              decoration: BoxDecoration(color: AppColors.fill, borderRadius: BorderRadius.circular(999)),
+                              child: Text(
+                                c.shortLabel,
+                                style: ts(12, weight: FontWeight.w600, color: AppColors.slate),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
             Padding(
@@ -115,7 +133,10 @@ class _Group extends StatelessWidget {
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
-            child: Text(title, style: ts(13, weight: FontWeight.w700, color: AppColors.muted)),
+            child: Text(
+              title,
+              style: ts(13, weight: FontWeight.w700, color: AppColors.muted),
+            ),
           ),
           AppCard(
             radius: 22,
@@ -124,7 +145,9 @@ class _Group extends StatelessWidget {
               children: [
                 for (var i = 0; i < children.length; i++)
                   DecoratedBox(
-                    decoration: BoxDecoration(border: i == children.length - 1 ? null : const Border(bottom: BorderSide(color: AppColors.hairline))),
+                    decoration: BoxDecoration(
+                      border: i == children.length - 1 ? null : const Border(bottom: BorderSide(color: AppColors.hairline)),
+                    ),
                     child: children[i],
                   ),
               ],
@@ -181,7 +204,12 @@ class _CategoryRow extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(c.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(15, weight: FontWeight.w600)),
+                  Text(
+                    c.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: ts(15, weight: FontWeight.w600),
+                  ),
                   const SizedBox(height: 2),
                   Text(sub, style: ts(12, color: AppColors.muted)),
                 ],
@@ -195,7 +223,11 @@ class _CategoryRow extends StatelessWidget {
                   final updated = await showEditCategorySheet(context, c);
                   if (updated != null) messenger.showSnackBar(SnackBar(content: Text(l.catSavedSnack(updated.name))));
                 },
-                style: IconButton.styleFrom(minimumSize: const Size(40, 40), backgroundColor: AppColors.fill, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))),
+                style: IconButton.styleFrom(
+                  minimumSize: const Size(40, 40),
+                  backgroundColor: AppColors.fill,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                ),
                 icon: const AppIcon(AppIcons.pencil, size: 18, color: AppColors.navy),
               ),
             const SizedBox(width: 6),
@@ -207,7 +239,10 @@ class _CategoryRow extends StatelessWidget {
                 side: const BorderSide(color: AppColors.border),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
               ),
-              child: Text(c.archived ? l.restore : l.archive, style: ts(13, weight: FontWeight.w700, color: c.archived ? AppColors.teal : AppColors.slate)),
+              child: Text(
+                c.archived ? l.restore : l.archive,
+                style: ts(13, weight: FontWeight.w700, color: c.archived ? AppColors.teal : AppColors.slate),
+              ),
             ),
           ],
         ),

@@ -28,203 +28,200 @@ class ProfilScreen extends StatelessWidget {
     return Scaffold(
       body: SafeArea(
         bottom: false,
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
-          children: [
-            BackHeader(title: l.profileTitle),
-            const SizedBox(height: 14),
-            AppCard(
-              radius: 22,
-              child: Row(
-                children: [
-                  Container(
-                    width: 56,
-                    height: 56,
-                    decoration: const BoxDecoration(color: AppColors.avatarBg, shape: BoxShape.circle),
-                    alignment: Alignment.center,
-                    child: Text(
-                      s.initial,
-                      style: ts(20, weight: FontWeight.w800, color: AppColors.navy),
-                    ),
-                  ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          s.account?.name ?? '',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: ts(17, weight: FontWeight.w700),
-                        ),
-                        const SizedBox(height: 3),
-                        Text(
-                          s.account?.email ?? '',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: ts(12, color: AppColors.muted),
-                        ),
-                      ],
-                    ),
-                  ),
-                  OutlinedButton(
-                    onPressed: () => soon(l.editProfile),
-                    style: OutlinedButton.styleFrom(
-                      minimumSize: const Size(0, 36),
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
-                      side: const BorderSide(color: AppColors.border),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                    ),
-                    child: Text(
-                      l.edit,
-                      style: ts(13, weight: FontWeight.w700, color: AppColors.navy),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 14),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-              decoration: BoxDecoration(color: AppColors.tealSoft, borderRadius: BorderRadius.circular(20)),
-              child: Row(
-                children: [
-                  const IconTile(icon: AppIcons.sync, bg: Colors.white, fg: AppColors.teal, size: 40, radius: 12),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          pending == 0 && synced != null ? l.dataSynced : l.syncPending,
-                          style: ts(14, weight: FontWeight.w700, color: AppColors.tealInk),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          pending == 0
-                              ? switch (minutes) {
-                                  null => l.syncConnecting,
-                                  < 1 => l.upToDateNow,
-                                  < 60 => l.upToDateMinutes(minutes),
-                                  _ => l.upToDateAt(AppFormat.fr ? '${synced!.day}/${synced.month}' : '${synced!.month}/${synced.day}', hhmm(synced)),
-                                }
-                              : l.pendingOffline(pending),
-                          style: ts(12, color: AppColors.tealInk),
-                        ),
-                      ],
-                    ),
-                  ),
-                  FilledButton(
-                    onPressed: pending == 0 && synced != null ? null : s.syncNow,
-                    style: FilledButton.styleFrom(
-                      backgroundColor: AppColors.teal,
-                      minimumSize: const Size(0, 36),
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                    ),
-                    child: Text(
-                      l.syncNow,
-                      style: ts(13, weight: FontWeight.w700, color: Colors.white),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            _Section(
-              title: l.preferences,
-              rows: [
-                _Row.link(AppIcons.money, l.currency, currencyLabel(s.currency), () => showCurrencySheet(context)),
-                _Row.link(
-                  AppIcons.globe,
-                  l.language,
-                  s.languageFromDevice ? l.languageAuto(languageName(l, s.language)) : languageName(l, s.language),
-                  () => showLanguageSheet(context),
-                ),
-                _Row.link(
-                  AppIcons.tag,
-                  l.myCategories,
-                  l.customCategoriesSub(s.activeCustomCount),
-                  () => Navigator.of(context).pushNamed(Routes.categories),
-                ),
-                _Row.link(AppIcons.calendar, l.monthStart, l.monthStartSub, () => soon(l.monthStartShort)),
-                _Row.toggle(AppIcons.bell, l.dailyReminder, l.dailyReminderAt, s.dailyReminder, s.setDailyReminder),
-                _Row.link(
-                  AppIcons.warning,
-                  l.budgetAlerts,
-                  s.thresholds.isEmpty ? l.disabled : l.alertsAtThresholds((s.thresholds.toList()..sort()).join(', ')),
-                  () => Navigator.of(context).pushNamed(Routes.notifications),
-                ),
-                _Row.toggle(AppIcons.doc, l.monthEndReport, l.monthEndReportSub, s.monthEndReport, s.setMonthEndReport),
-              ],
-            ),
-            _Section(
-              title: l.data,
-              rows: [
-                _Row.toggle(AppIcons.cloudUp, l.autoBackup, l.autoBackupSub, s.autoBackup, s.setAutoBackup),
-                _Row.link(
-                  AppIcons.offline,
-                  l.offlineMode,
-                  l.offlineModeSub,
-                  () => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l.offlineAlwaysOn))),
-                ),
-                _Row.link(AppIcons.download, l.exportTitle, l.exportSub, () => Navigator.of(context).pushNamed(Routes.export)),
-              ],
-            ),
-            _Section(
-              title: l.security,
-              rows: [
-                _Row.toggle(AppIcons.fingerprint, l.appLock, l.appLockSub, s.appLock, s.setAppLock),
-                _Row.toggle(AppIcons.eye, l.hideOnStart, l.hideOnStartSub, s.hideOnStart, s.setHideOnStart),
-                _Row.link(AppIcons.key, l.changePassword, l.changePasswordSub, () async {
-                  final email = s.account?.email;
-                  final messenger = ScaffoldMessenger.of(context);
-                  if (s.auth == null || email == null) return soon(l.passwordChangeShort);
-                  try {
-                    await s.auth!.sendPasswordReset(email);
-                    messenger.showSnackBar(SnackBar(content: Text(l.linkSent(email))));
-                  } on AuthFailure catch (e) {
-                    messenger.showSnackBar(SnackBar(content: Text(e.message)));
-                  }
-                }),
-              ],
-            ),
-            const SizedBox(height: 18),
-            Material(
-              color: AppColors.surface,
-              borderRadius: BorderRadius.circular(16),
-              child: InkWell(
-                borderRadius: BorderRadius.circular(16),
-                onTap: () async {
-                  final navigator = Navigator.of(context);
-                  HomeShell.tab.value = 0;
-                  final auth = s.auth;
-                  if (auth == null) {
-                    navigator.pushNamedAndRemoveUntil(Routes.connexion, (_) => false);
-                  } else {
-                    // The sign-out listener in main() returns to the sign-in screen.
-                    await auth.signOut();
-                  }
-                },
-                child: SizedBox(
-                  height: 52,
+        // Title, the user card and the sync card stay in place; the settings
+        // scroll.
+        child: FixedHeader(
+          header: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                BackHeader(title: l.profileTitle),
+                const SizedBox(height: 14),
+                AppCard(
+                  radius: 22,
                   child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      const AppIcon(AppIcons.logout, size: 18, color: AppColors.negative, strokeWidth: 2),
-                      const SizedBox(width: 8),
-                      Text(
-                        l.signOut,
-                        style: ts(15, weight: FontWeight.w700, color: AppColors.negative),
+                      Container(
+                        width: 56,
+                        height: 56,
+                        decoration: const BoxDecoration(color: AppColors.avatarBg, shape: BoxShape.circle),
+                        alignment: Alignment.center,
+                        child: Text(
+                          s.initial,
+                          style: ts(20, weight: FontWeight.w800, color: AppColors.navy),
+                        ),
+                      ),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              s.account?.name ?? '',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: ts(17, weight: FontWeight.w700),
+                            ),
+                            const SizedBox(height: 3),
+                            Text(
+                              s.account?.email ?? '',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: ts(12, color: AppColors.muted),
+                            ),
+                          ],
+                        ),
+                      ),
+                      OutlinedButton(
+                        onPressed: () => soon(l.editProfile),
+                        style: OutlinedButton.styleFrom(
+                          minimumSize: const Size(0, 36),
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                          side: const BorderSide(color: AppColors.border),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                        ),
+                        child: Text(
+                          l.edit,
+                          style: ts(13, weight: FontWeight.w700, color: AppColors.navy),
+                        ),
                       ),
                     ],
                   ),
                 ),
-              ),
+                const SizedBox(height: 14),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                  decoration: BoxDecoration(color: AppColors.tealSoft, borderRadius: BorderRadius.circular(20)),
+                  child: Row(
+                    children: [
+                      const IconTile(icon: AppIcons.sync, bg: Colors.white, fg: AppColors.teal, size: 40, radius: 12),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              pending == 0 && synced != null ? l.dataSynced : l.syncPending,
+                              style: ts(14, weight: FontWeight.w700, color: AppColors.tealInk),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              pending == 0
+                                  ? switch (minutes) {
+                                      null => l.syncConnecting,
+                                      < 1 => l.upToDateNow,
+                                      < 60 => l.upToDateMinutes(minutes),
+                                      _ => l.upToDateAt(AppFormat.fr ? '${synced!.day}/${synced.month}' : '${synced!.month}/${synced.day}', hhmm(synced)),
+                                    }
+                                  : l.pendingOffline(pending),
+                              style: ts(12, color: AppColors.tealInk),
+                            ),
+                          ],
+                        ),
+                      ),
+                      FilledButton(
+                        onPressed: pending == 0 && synced != null ? null : s.syncNow,
+                        style: FilledButton.styleFrom(
+                          backgroundColor: AppColors.teal,
+                          minimumSize: const Size(0, 36),
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                        ),
+                        child: Text(
+                          l.syncNow,
+                          style: ts(13, weight: FontWeight.w700, color: Colors.white),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ),
-            const SizedBox(height: 14),
-            const _About(),
-          ],
+          ),
+          body: ListView(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 32),
+            children: [
+              _Section(
+                title: l.preferences,
+                rows: [
+                  _Row.link(AppIcons.money, l.currency, currencyLabel(s.currency), () => showCurrencySheet(context)),
+                  _Row.link(AppIcons.globe, l.language, s.languageFromDevice ? l.languageAuto(languageName(l, s.language)) : languageName(l, s.language), () => showLanguageSheet(context)),
+                  _Row.link(AppIcons.tag, l.myCategories, l.customCategoriesSub(s.activeCustomCount), () => Navigator.of(context).pushNamed(Routes.categories)),
+                  _Row.link(AppIcons.calendar, l.monthStart, l.monthStartSub, () => soon(l.monthStartShort)),
+                  _Row.toggle(AppIcons.bell, l.dailyReminder, l.dailyReminderAt, s.dailyReminder, s.setDailyReminder),
+                  _Row.link(
+                    AppIcons.warning,
+                    l.budgetAlerts,
+                    s.thresholds.isEmpty ? l.disabled : l.alertsAtThresholds((s.thresholds.toList()..sort()).join(', ')),
+                    () => Navigator.of(context).pushNamed(Routes.notifications),
+                  ),
+                  _Row.toggle(AppIcons.doc, l.monthEndReport, l.monthEndReportSub, s.monthEndReport, s.setMonthEndReport),
+                ],
+              ),
+              _Section(
+                title: l.data,
+                rows: [
+                  _Row.toggle(AppIcons.cloudUp, l.autoBackup, l.autoBackupSub, s.autoBackup, s.setAutoBackup),
+                  _Row.link(AppIcons.offline, l.offlineMode, l.offlineModeSub, () => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l.offlineAlwaysOn)))),
+                  _Row.link(AppIcons.download, l.exportTitle, l.exportSub, () => Navigator.of(context).pushNamed(Routes.export)),
+                ],
+              ),
+              _Section(
+                title: l.security,
+                rows: [
+                  _Row.toggle(AppIcons.fingerprint, l.appLock, l.appLockSub, s.appLock, s.setAppLock),
+                  _Row.toggle(AppIcons.eye, l.hideOnStart, l.hideOnStartSub, s.hideOnStart, s.setHideOnStart),
+                  _Row.link(AppIcons.key, l.changePassword, l.changePasswordSub, () async {
+                    final email = s.account?.email;
+                    final messenger = ScaffoldMessenger.of(context);
+                    if (s.auth == null || email == null) return soon(l.passwordChangeShort);
+                    try {
+                      await s.auth!.sendPasswordReset(email);
+                      messenger.showSnackBar(SnackBar(content: Text(l.linkSent(email))));
+                    } on AuthFailure catch (e) {
+                      messenger.showSnackBar(SnackBar(content: Text(e.message)));
+                    }
+                  }),
+                ],
+              ),
+              const SizedBox(height: 18),
+              Material(
+                color: AppColors.surface,
+                borderRadius: BorderRadius.circular(16),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(16),
+                  onTap: () async {
+                    final navigator = Navigator.of(context);
+                    HomeShell.tab.value = 0;
+                    final auth = s.auth;
+                    if (auth == null) {
+                      navigator.pushNamedAndRemoveUntil(Routes.connexion, (_) => false);
+                    } else {
+                      // The sign-out listener in main() returns to the sign-in screen.
+                      await auth.signOut();
+                    }
+                  },
+                  child: SizedBox(
+                    height: 52,
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        const AppIcon(AppIcons.logout, size: 18, color: AppColors.negative, strokeWidth: 2),
+                        const SizedBox(width: 8),
+                        Text(
+                          l.signOut,
+                          style: ts(15, weight: FontWeight.w700, color: AppColors.negative),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 14),
+              const _About(),
+            ],
+          ),
         ),
       ),
     );
@@ -325,7 +322,11 @@ class _About extends StatelessWidget {
             builder: (context, snap) {
               final i = snap.data;
               final version = i == null ? '' : context.l10n.versionSuffix('${i.version}${i.buildNumber.isEmpty ? '' : ' (${i.buildNumber})'}');
-              return Text('Mon Budget$version', textAlign: TextAlign.center, style: ts(12, weight: FontWeight.w600, color: AppColors.slate));
+              return Text(
+                'Mon Budget$version',
+                textAlign: TextAlign.center,
+                style: ts(12, weight: FontWeight.w600, color: AppColors.slate),
+              );
             },
           ),
           const SizedBox(height: 4),

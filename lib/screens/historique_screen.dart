@@ -94,127 +94,138 @@ class _HistoriqueScreenState extends State<HistoriqueScreen> {
     return Scaffold(
       body: SafeArea(
         bottom: false,
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
-          children: [
-            BackHeader(
-              title: l.history,
-              trailing: SquareIconButton(icon: AppIcons.download, label: l.exportCsv, onTap: () => Navigator.of(context).pushNamed(Routes.export)),
-            ),
-            const SizedBox(height: 14),
-            Container(
-              height: 46,
-              padding: const EdgeInsets.symmetric(horizontal: 14),
-              decoration: BoxDecoration(color: AppColors.surface, borderRadius: BorderRadius.circular(14)),
-              child: Row(
-                children: [
-                  const AppIcon(AppIcons.search, size: 18, color: AppColors.muted),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: TextField(
-                      style: ts(14),
-                      onChanged: (v) => setState(() => _query = v),
-                      textInputAction: TextInputAction.search,
-                      decoration: InputDecoration(
-                        isCollapsed: true,
-                        border: InputBorder.none,
-                        hintText: l.searchHint,
-                        hintStyle: ts(14, color: const Color(0xFF7A8799)),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 14),
-            Row(
+        // Title, search, filters and the month summary stay in place; only
+        // the operations scroll.
+        child: FixedHeader(
+          header: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Expanded(
-                  child: SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: Row(
-                      children: [
-                        PillChip(label: l.filterEverything, height: 38, selected: _type == _TypeFilter.all, onTap: () => setState(() => _type = _TypeFilter.all)),
-                        const SizedBox(width: 8),
-                        PillChip(label: l.homeExpenses, height: 38, selected: _type == _TypeFilter.expense, onTap: () => setState(() => _type = _TypeFilter.expense)),
-                        const SizedBox(width: 8),
-                        PillChip(label: l.homeIncome, height: 38, selected: _type == _TypeFilter.income, onTap: () => setState(() => _type = _TypeFilter.income)),
-                      ],
-                    ),
+                BackHeader(
+                  title: l.history,
+                  trailing: SquareIconButton(icon: AppIcons.download, label: l.exportCsv, onTap: () => Navigator.of(context).pushNamed(Routes.export)),
+                ),
+                const SizedBox(height: 14),
+                Container(
+                  height: 46,
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                  decoration: BoxDecoration(color: AppColors.surface, borderRadius: BorderRadius.circular(14)),
+                  child: Row(
+                    children: [
+                      const AppIcon(AppIcons.search, size: 18, color: AppColors.muted),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: TextField(
+                          style: ts(14),
+                          onChanged: (v) => setState(() => _query = v),
+                          textInputAction: TextInputAction.search,
+                          decoration: InputDecoration(
+                            isCollapsed: true,
+                            border: InputBorder.none,
+                            hintText: l.searchHint,
+                            hintStyle: ts(14, color: const Color(0xFF7A8799)),
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-                const SizedBox(width: 8),
-                PillChip(
-                  label: _categoryId == null ? l.category : s.category(_categoryId!).shortLabel,
-                  height: 38,
-                  selected: _categoryId != null,
-                  trailing: AppIcon(AppIcons.chevronDown, size: 14, strokeWidth: 2, color: _categoryId != null ? Colors.white : AppColors.slate),
-                  onTap: () => _pickCategory(s),
+                const SizedBox(height: 14),
+                Row(
+                  children: [
+                    Expanded(
+                      child: SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        child: Row(
+                          children: [
+                            PillChip(label: l.filterEverything, height: 38, selected: _type == _TypeFilter.all, onTap: () => setState(() => _type = _TypeFilter.all)),
+                            const SizedBox(width: 8),
+                            PillChip(label: l.homeExpenses, height: 38, selected: _type == _TypeFilter.expense, onTap: () => setState(() => _type = _TypeFilter.expense)),
+                            const SizedBox(width: 8),
+                            PillChip(label: l.homeIncome, height: 38, selected: _type == _TypeFilter.income, onTap: () => setState(() => _type = _TypeFilter.income)),
+                          ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    PillChip(
+                      label: _categoryId == null ? l.category : s.category(_categoryId!).shortLabel,
+                      height: 38,
+                      selected: _categoryId != null,
+                      trailing: AppIcon(AppIcons.chevronDown, size: 14, strokeWidth: 2, color: _categoryId != null ? Colors.white : AppColors.slate),
+                      onTap: () => _pickCategory(s),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                Container(
+                  padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
+                  decoration: BoxDecoration(color: AppColors.navy, borderRadius: BorderRadius.circular(22)),
+                  child: Column(
+                    children: [
+                      Text(
+                        monthLabel(y, m),
+                        style: ts(15, weight: FontWeight.w700, color: Colors.white),
+                      ),
+                      const SizedBox(height: 12),
+                      Row(
+                        children: [
+                          _SummaryCell(label: l.homeIncome, value: s.mask(fmtSigned(income)), color: AppColors.heroBar),
+                          _SummaryCell(label: l.homeExpenses, value: s.mask(fmtSigned(-expense)), color: const Color(0xFFFFB4A6)),
+                          _SummaryCell(label: l.balance, value: s.mask(fmtSigned(income - expense)), color: Colors.white),
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
               ],
             ),
-            const SizedBox(height: 14),
-            Container(
-              padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
-              decoration: BoxDecoration(color: AppColors.navy, borderRadius: BorderRadius.circular(22)),
-              child: Column(
-                children: [
-                  Text(
-                    monthLabel(y, m),
-                    style: ts(15, weight: FontWeight.w700, color: Colors.white),
+          ),
+          body: ListView(
+            padding: const EdgeInsets.fromLTRB(20, 14, 20, 32),
+            children: [
+              if (days.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 40),
+                  child: Text(
+                    l.noSearchResult,
+                    textAlign: TextAlign.center,
+                    style: ts(14, color: AppColors.muted),
                   ),
-                  const SizedBox(height: 12),
-                  Row(
+                ),
+              for (final e in days.entries) ...[
+                AppCard(
+                  radius: 22,
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      _SummaryCell(label: l.homeIncome, value: s.mask(fmtSigned(income)), color: AppColors.heroBar),
-                      _SummaryCell(label: l.homeExpenses, value: s.mask(fmtSigned(-expense)), color: const Color(0xFFFFB4A6)),
-                      _SummaryCell(label: l.balance, value: s.mask(fmtSigned(income - expense)), color: Colors.white),
+                      Padding(
+                        padding: const EdgeInsets.only(top: 4, bottom: 6),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                dayHeading(e.key, s.now),
+                                style: ts(12, weight: FontWeight.w600, color: AppColors.muted),
+                              ),
+                            ),
+                            Text(
+                              s.maskMoney(e.value.fold(0, (a, t) => a + t.signed), signed: true),
+                              style: ts(12, weight: FontWeight.w600, color: AppColors.muted, tabular: true),
+                            ),
+                          ],
+                        ),
+                      ),
+                      for (final t in e.value) TransactionRow(t, compact: true),
                     ],
                   ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 14),
-            if (days.isEmpty)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 40),
-                child: Text(
-                  l.noSearchResult,
-                  textAlign: TextAlign.center,
-                  style: ts(14, color: AppColors.muted),
                 ),
-              ),
-            for (final e in days.entries) ...[
-              AppCard(
-                radius: 22,
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.only(top: 4, bottom: 6),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              dayHeading(e.key, s.now),
-                              style: ts(12, weight: FontWeight.w600, color: AppColors.muted),
-                            ),
-                          ),
-                          Text(
-                            s.maskMoney(e.value.fold(0, (a, t) => a + t.signed), signed: true),
-                            style: ts(12, weight: FontWeight.w600, color: AppColors.muted, tabular: true),
-                          ),
-                        ],
-                      ),
-                    ),
-                    for (final t in e.value) TransactionRow(t, compact: true),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 14),
+                const SizedBox(height: 14),
+              ],
             ],
-          ],
+          ),
         ),
       ),
     );

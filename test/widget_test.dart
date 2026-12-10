@@ -993,4 +993,56 @@ void main() {
       debugDefaultTargetPlatformOverride = null;
     });
   });
+
+  group('fixed headers', () {
+    Future<void> open(WidgetTester tester, String route, {int tab = 0, Size size = const Size(390, 844)}) async {
+      tester.view.physicalSize = size * 3;
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+      HomeShell.tab.value = tab;
+      await tester.pumpWidget(MonBudgetApp(key: UniqueKey(), state: AppState.demo(), initialRoute: route));
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> staysPut(WidgetTester tester, Finder fixed, Finder scrolled, {bool scrolls = true}) async {
+      final before = tester.getTopLeft(fixed);
+      final moving = tester.getTopLeft(scrolled);
+      await tester.drag(scrolled, const Offset(0, -200));
+      await tester.pumpAndSettle();
+      expect(tester.getTopLeft(fixed), before, reason: 'header stays in place');
+      if (scrolls) expect(tester.getTopLeft(scrolled).dy, lessThan(moving.dy), reason: 'content scrolls');
+    }
+
+    testWidgets('home: name and « Budget restant » stay, the rest scrolls', (tester) async {
+      await open(tester, Routes.home);
+      await staysPut(tester, find.textContaining('Budget restant'), find.text('Dernières opérations'));
+    });
+
+    testWidgets('budgets: summary and filters stay, the categories scroll', (tester) async {
+      await open(tester, Routes.home, tab: 1);
+      await staysPut(tester, find.text('Dans les clous'), find.text('Alimentation'));
+    });
+
+    testWidgets('savings, stats, history, alerts, profile, categories', (tester) async {
+      await open(tester, Routes.home, tab: 2);
+      await staysPut(tester, find.text('Total épargné'), find.text('Mes objectifs'));
+      await open(tester, Routes.home, tab: 3);
+      await staysPut(tester, find.text('Semaine'), find.byType(AppCard).first);
+      await open(tester, Routes.historique);
+      await staysPut(tester, find.text('Revenus').first, find.text('Marché de Cocody'));
+      await open(tester, Routes.notifications);
+      await staysPut(tester, find.text('Rappel quotidien'), find.byType(AppCard).at(1));
+      await open(tester, Routes.profil);
+      await staysPut(tester, find.text('Modifier'), find.text('Préférences'));
+      await open(tester, Routes.categories);
+      await staysPut(tester, find.textContaining('tontine'), find.textContaining('Catégories de base'), scrolls: false);
+    });
+
+    testWidgets('small phone: the header scrolls away, nothing overflows', (tester) async {
+      for (final (route, tab) in [(Routes.home, 0), (Routes.home, 1), (Routes.home, 2), (Routes.home, 3), (Routes.historique, 0), (Routes.notifications, 0), (Routes.profil, 0), (Routes.categories, 0)]) {
+        await open(tester, route, tab: tab, size: const Size(360, 600));
+        expect(tester.takeException(), isNull, reason: '$route $tab');
+      }
+    });
+  });
 }

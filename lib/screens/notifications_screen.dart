@@ -35,103 +35,115 @@ class NotificationsScreen extends StatelessWidget {
     return Scaffold(
       body: SafeArea(
         bottom: false,
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
-          children: [
-            Row(
+        // Title bar and the « Rappel quotidien » card stay in place; only the
+        // alerts scroll.
+        child: FixedHeader(
+          header: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                SquareIconButton(icon: AppIcons.chevronLeft, label: l.back, strokeWidth: 2, onTap: () => Navigator.of(context).maybePop()),
-                Expanded(
-                  child: Text(
-                    l.alertsTitle,
-                    textAlign: TextAlign.center,
-                    style: ts(17, weight: FontWeight.w700),
-                  ),
+                Row(
+                  children: [
+                    SquareIconButton(icon: AppIcons.chevronLeft, label: l.back, strokeWidth: 2, onTap: () => Navigator.of(context).maybePop()),
+                    Expanded(
+                      child: Text(
+                        l.alertsTitle,
+                        textAlign: TextAlign.center,
+                        style: ts(17, weight: FontWeight.w700),
+                      ),
+                    ),
+                    TextButton(
+                      onPressed: s.unreadCount == 0 ? null : s.markNotificationsRead,
+                      style: TextButton.styleFrom(minimumSize: const Size(44, 44), padding: const EdgeInsets.symmetric(horizontal: 4)),
+                      child: Text(
+                        l.markAllRead,
+                        style: ts(13, weight: FontWeight.w700, color: s.unreadCount == 0 ? AppColors.chartIdle : AppColors.teal),
+                      ),
+                    ),
+                  ],
                 ),
-                TextButton(
-                  onPressed: s.unreadCount == 0 ? null : s.markNotificationsRead,
-                  style: TextButton.styleFrom(minimumSize: const Size(44, 44), padding: const EdgeInsets.symmetric(horizontal: 4)),
-                  child: Text(
-                    l.markAllRead,
-                    style: ts(13, weight: FontWeight.w700, color: s.unreadCount == 0 ? AppColors.chartIdle : AppColors.teal),
+                const SizedBox(height: 14),
+                AppCard(
+                  radius: 22,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          const IconTile(icon: AppIcons.alarm, bg: AppColors.tealSoft, fg: AppColors.teal, size: 40, radius: 12),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(l.dailyReminder, style: ts(14, weight: FontWeight.w700)),
+                                const SizedBox(height: 2),
+                                Text(l.dailyReminderSub, style: ts(12, color: AppColors.muted)),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          AppSwitch(value: s.dailyReminder, label: l.dailyReminder, onChanged: s.setDailyReminder),
+                        ],
+                      ),
+                      const Padding(
+                        padding: EdgeInsets.symmetric(vertical: 12),
+                        child: Divider(height: 1, color: AppColors.hairline),
+                      ),
+                      Text(
+                        l.alertWhenReaches,
+                        style: ts(13, weight: FontWeight.w600, color: AppColors.slate),
+                      ),
+                      const SizedBox(height: 8),
+                      Row(
+                        children: [
+                          for (final t in const [70, 90, 100]) ...[
+                            PillChip(
+                              label: percent(t),
+                              height: 38,
+                              selected: s.thresholds.contains(t),
+                              leading: Container(
+                                width: 8,
+                                height: 8,
+                                decoration: BoxDecoration(color: dots[t], shape: BoxShape.circle),
+                              ),
+                              onTap: () => s.toggleThreshold(t),
+                            ),
+                            const SizedBox(width: 8),
+                          ],
+                        ],
+                      ),
+                    ],
                   ),
                 ),
               ],
             ),
-            const SizedBox(height: 14),
-            AppCard(
-              radius: 22,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      const IconTile(icon: AppIcons.alarm, bg: AppColors.tealSoft, fg: AppColors.teal, size: 40, radius: 12),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(l.dailyReminder, style: ts(14, weight: FontWeight.w700)),
-                            const SizedBox(height: 2),
-                            Text(l.dailyReminderSub, style: ts(12, color: AppColors.muted)),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      AppSwitch(value: s.dailyReminder, label: l.dailyReminder, onChanged: s.setDailyReminder),
-                    ],
+          ),
+          body: ListView(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 32),
+            children: [
+              if (groups.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 40),
+                  child: Text(
+                    l.noAlerts,
+                    textAlign: TextAlign.center,
+                    style: ts(14, color: AppColors.muted),
                   ),
-                  const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 12),
-                    child: Divider(height: 1, color: AppColors.hairline),
-                  ),
-                  Text(
-                    l.alertWhenReaches,
-                    style: ts(13, weight: FontWeight.w600, color: AppColors.slate),
-                  ),
-                  const SizedBox(height: 8),
-                  Row(
-                    children: [
-                      for (final t in const [70, 90, 100]) ...[
-                        PillChip(
-                          label: percent(t),
-                          height: 38,
-                          selected: s.thresholds.contains(t),
-                          leading: Container(
-                            width: 8,
-                            height: 8,
-                            decoration: BoxDecoration(color: dots[t], shape: BoxShape.circle),
-                          ),
-                          onTap: () => s.toggleThreshold(t),
-                        ),
-                        const SizedBox(width: 8),
-                      ],
-                    ],
-                  ),
-                ],
-              ),
-            ),
-            if (groups.isEmpty)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 40),
-                child: Text(
-                  l.noAlerts,
-                  textAlign: TextAlign.center,
-                  style: ts(14, color: AppColors.muted),
                 ),
-              ),
-            for (final g in groups.entries) ...[
-              Padding(
-                padding: const EdgeInsets.fromLTRB(4, 18, 4, 8),
-                child: Text(
-                  g.key,
-                  style: ts(12, weight: FontWeight.w600, color: AppColors.muted),
+              for (final g in groups.entries) ...[
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(4, 18, 4, 8),
+                  child: Text(
+                    g.key,
+                    style: ts(12, weight: FontWeight.w600, color: AppColors.muted),
+                  ),
                 ),
-              ),
-              for (final n in g.value) ...[_NotificationCard(n: n, style: _style(n.level)), const SizedBox(height: 8)],
+                for (final n in g.value) ...[_NotificationCard(n: n, style: _style(n.level)), const SizedBox(height: 8)],
+              ],
             ],
-          ],
+          ),
         ),
       ),
     );
