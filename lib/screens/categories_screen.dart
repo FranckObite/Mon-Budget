@@ -4,10 +4,10 @@ import '../app/icons.dart';
 import '../app/theme.dart';
 import '../data/app_state.dart';
 import '../l10n/l10n.dart';
-import '../data/catalog.dart';
 import '../data/models.dart';
 import '../widgets/category_sheet.dart';
 import '../widgets/common.dart';
+import '../widgets/subcategory_sheet.dart';
 
 /// 13 · Mes catégories — personal categories (create, archive, restore) and
 /// the base catalog shared by everyone.
@@ -78,29 +78,27 @@ class CategoriesScreen extends StatelessWidget {
                         title: l.archivedGroup,
                         children: [for (final c in archived) _CategoryRow(category: c)],
                       ),
+                    // Every category (base and personal): tap to manage its subcategories.
                     Padding(
-                      padding: const EdgeInsets.fromLTRB(4, 18, 4, 8),
+                      padding: const EdgeInsets.fromLTRB(4, 18, 4, 4),
                       child: Text(
-                        l.baseCategories,
+                        l.subSectionTitle,
                         style: ts(13, weight: FontWeight.w700, color: AppColors.muted),
                       ),
                     ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
+                      child: Text(l.subSectionHelp, style: ts(12, color: AppColors.muted, height: 1.4)),
+                    ),
                     AppCard(
                       radius: 22,
-                      padding: const EdgeInsets.all(14),
-                      child: Wrap(
-                        spacing: 6,
-                        runSpacing: 6,
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                      child: Column(
                         children: [
-                          for (final c in [...Catalog.expenseCategories, ...Catalog.incomeCategories])
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                              decoration: BoxDecoration(color: AppColors.fill, borderRadius: BorderRadius.circular(999)),
-                              child: Text(
-                                c.shortLabel,
-                                style: ts(12, weight: FontWeight.w600, color: AppColors.slate),
-                              ),
-                            ),
+                          for (final (i, c) in [...s.expenseCategories, ...s.incomeCategories].indexed) ...[
+                            if (i > 0) const Divider(height: 1, indent: 60, color: AppColors.hairline),
+                            _SubcategoryLink(category: c),
+                          ],
                         ],
                       ),
                     ),
@@ -244,6 +242,53 @@ class _CategoryRow extends StatelessWidget {
                 style: ts(13, weight: FontWeight.w700, color: c.archived ? AppColors.teal : AppColors.slate),
               ),
             ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// A category and its subcategories; opens the sheet to manage them.
+class _SubcategoryLink extends StatelessWidget {
+  const _SubcategoryLink({required this.category});
+  final Category category;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AppScope.of(context);
+    final l = context.l10n;
+    final subs = s.subcategoriesOf(category.id);
+    return InkWell(
+      borderRadius: BorderRadius.circular(14),
+      onTap: () => showSubcategorySheet(context, category),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+        child: Row(
+          children: [
+            IconTile.category(category, size: 38, radius: 11, iconSize: 18),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    category.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: ts(14, weight: FontWeight.w600),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    subs.isEmpty ? l.subCount(0) : subs.map((x) => x.name).join(' · '),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: ts(12, color: subs.isEmpty ? AppColors.muted : AppColors.teal, weight: subs.isEmpty ? FontWeight.w400 : FontWeight.w600),
+                  ),
+                ],
+              ),
+            ),
+            const AppIcon(AppIcons.chevronRight, size: 16, color: AppColors.muted, strokeWidth: 2),
           ],
         ),
       ),

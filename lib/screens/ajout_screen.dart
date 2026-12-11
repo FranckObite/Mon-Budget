@@ -8,6 +8,7 @@ import '../data/models.dart';
 import '../l10n/l10n.dart';
 import '../widgets/category_sheet.dart';
 import '../widgets/common.dart';
+import '../widgets/subcategory_sheet.dart';
 import 'epargne_screen.dart';
 
 /// 2 · Nouvelle opération — saisie rapide, fonctionne hors connexion.
@@ -38,6 +39,20 @@ class _AjoutScreenState extends State<AjoutScreen> {
 
   /// Savings goal the money goes to (optional, only for the Épargne category).
   String? _goalId;
+
+  /// Optional subcategory of the chosen category.
+  late String? _subId = widget.editing?.subcategoryId;
+
+  void _chooseCategory(String id) => setState(() {
+    if (id != _cat) _subId = null;
+    _cat = id;
+  });
+
+  /// Opens the « Nouvelle sous-catégorie » dialog; the new one is then selected.
+  Future<void> _createSub(AppState s) async {
+    final x = await showSubcategoryNameDialog(context, s.category(_cat));
+    if (x != null && mounted) setState(() => _subId = x.id);
+  }
 
   /// When correcting an operation, its date is kept unless the user changes it.
   bool _dateTouched = false;
@@ -116,6 +131,7 @@ class _AjoutScreenState extends State<AjoutScreen> {
 
   void _setType(TxType t) => setState(() {
     _type = t;
+    _subId = null;
     _cat = t == TxType.expense ? 'alim' : 'salaire';
   });
 
@@ -149,9 +165,9 @@ class _AjoutScreenState extends State<AjoutScreen> {
             _DateChoice.other => (_otherDate!.add(const Duration(hours: 12)), false),
           };
     if (editing != null) {
-      s.updateTransaction(editing.id, type: _type, categoryId: _cat, amount: _value, date: date, hasTime: hasTime, note: _note.text);
+      s.updateTransaction(editing.id, type: _type, categoryId: _cat, amount: _value, date: date, hasTime: hasTime, note: _note.text, subcategoryId: _subId);
     } else {
-      s.addTransaction(type: _type, categoryId: _cat, amount: _value, date: date, hasTime: hasTime, note: _note.text, goalId: _goal(s)?.id);
+      s.addTransaction(type: _type, categoryId: _cat, amount: _value, date: date, hasTime: hasTime, note: _note.text, goalId: _goal(s)?.id, subcategoryId: _subId);
     }
     final goal = editing == null ? _goal(s) : null;
     final messenger = ScaffoldMessenger.of(context);
@@ -278,14 +294,21 @@ class _AjoutScreenState extends State<AjoutScreen> {
                       crossAxisSpacing: 8,
                       childAspectRatio: _isExpense ? 80 / 62 : 109 / 62,
                       children: [
-                        for (final c in cats) _CategoryButton(category: c, selected: c.id == _cat, accent: accent, onTap: () => setState(() => _cat = c.id)),
+                        for (final c in cats) _CategoryButton(category: c, selected: c.id == _cat, accent: accent, onTap: () => _chooseCategory(c.id)),
                         _NewCategoryButton(
                           onTap: () async {
                             final c = await showNewCategorySheet(context, type: _type, lockType: true);
-                            if (c != null && mounted) setState(() => _cat = c.id);
+                            if (c != null && mounted) _chooseCategory(c.id);
                           },
                         ),
                       ],
+                    ),
+                    _SubcategoryChoice(
+                      subs: s.subcategoriesOf(_cat),
+                      selected: s.subcategory(_subId),
+                      accent: accent,
+                      onSelect: (id) => setState(() => _subId = id),
+                      onCreate: () => _createSub(s),
                     ),
                     if (_offersGoal(s)) ...[
                       const SizedBox(height: 14),
@@ -397,6 +420,72 @@ class _AjoutScreenState extends State<AjoutScreen> {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Optional subcategory of the chosen category: « Aucune », one of them, or
+/// a new one. Without any subcategory yet, only a discreet link is shown.
+class _SubcategoryChoice extends StatelessWidget {
+  const _SubcategoryChoice({required this.subs, required this.selected, required this.accent, required this.onSelect, required this.onCreate});
+  final List<Subcategory> subs;
+
+  /// May be archived (correcting an older operation): it is then still shown.
+  final Subcategory? selected;
+  final Color accent;
+  final ValueChanged<String?> onSelect;
+  final VoidCallback onCreate;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    final shown = [...subs, if (selected != null && !subs.any((x) => x.id == selected!.id)) selected!];
+    if (shown.isEmpty) {
+      return Align(
+        alignment: Alignment.centerLeft,
+        child: TextButton.icon(
+          onPressed: onCreate,
+          style: TextButton.styleFrom(foregroundColor: AppColors.teal, padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8)),
+          icon: const AppIcon(AppIcons.plus, size: 16, color: AppColors.teal, strokeWidth: 2.2),
+          label: Text(l.subAddLink, style: ts(13, weight: FontWeight.w600, color: AppColors.teal)),
+        ),
+      );
+    }
+    return Padding(
+      padding: const EdgeInsets.only(top: 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text.rich(
+            TextSpan(
+              children: [
+                TextSpan(text: l.subLabel, style: ts(13, weight: FontWeight.w700)),
+                TextSpan(text: ' · ${l.optional}', style: ts(13, color: AppColors.muted)),
+              ],
+            ),
+          ),
+          const SizedBox(height: 10),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            clipBehavior: Clip.none,
+            child: Row(
+              children: [
+                for (final chip in [
+                  PillChip(label: l.subNone, selected: selected == null, radius: 12, activeColor: accent, onTap: () => onSelect(null)),
+                  for (final x in shown) PillChip(label: x.name, selected: x.id == selected?.id, radius: 12, activeColor: accent, onTap: () => onSelect(x.id)),
+                  PillChip(
+                    label: l.subNewShort,
+                    selected: false,
+                    radius: 12,
+                    leading: const AppIcon(AppIcons.plus, size: 16, color: AppColors.teal, strokeWidth: 2.2),
+                    onTap: onCreate,
+                  ),
+                ]) ...[chip, const SizedBox(width: 8)],
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }

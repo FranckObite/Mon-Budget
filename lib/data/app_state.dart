@@ -46,9 +46,12 @@ class ChartBar {
 }
 
 class Slice {
-  const Slice(this.name, this.ratio);
+  const Slice(this.name, this.ratio, {this.categoryId});
   final String name;
   final double ratio;
+
+  /// Null for the grouped "Other" slice.
+  final String? categoryId;
 }
 
 class OverItem {
@@ -104,6 +107,7 @@ abstract interface class RemoteListener {
   void onPlans(Map<String, MonthPlan> plans);
   void onGoals(List<SavingsGoal> goals);
   void onCategories(List<Category> categories);
+  void onSubcategories(List<Subcategory> subcategories);
   void onSettings(Map<String, Object?>? settings);
 }
 
@@ -119,6 +123,9 @@ abstract interface class RemoteStore {
   void putPlan(String key, MonthPlan plan);
   void putGoal(SavingsGoal goal);
   void putCategory(Category category, {bool isNew = false});
+
+  /// Saves the whole list of the account's subcategories.
+  void putSubcategories(List<Subcategory> subcategories);
   void contribute(SavingsGoal goal, int amount, Transaction t);
 
   /// Deletes [t]; when it was a deposit, also saves [goal]'s corrected total.
@@ -148,6 +155,7 @@ class AppState extends ChangeNotifier implements RemoteListener {
       _plans = {MonthPlan.key(2026, 11): const MonthPlan(global: 450000 * DemoData.u, caps: DemoData.defaultCaps)},
       _goals = DemoData.goals(),
       _custom = [],
+      _subcats = DemoData.subcategories(),
       lastSync = DemoData.now.subtract(const Duration(minutes: 2)),
       appLock = true,
       _currency = Currencies.xof,
@@ -156,7 +164,7 @@ class AppState extends ChangeNotifier implements RemoteListener {
   }
 
   /// [language]: the language chosen in the profile, if any (kept on the device).
-  AppState.live({required this.auth, this._language}) : isDemo = false, _txs = [], _plans = {}, _goals = [], _custom = [] {
+  AppState.live({required this.auth, this._language}) : isDemo = false, _txs = [], _plans = {}, _goals = [], _custom = [], _subcats = [] {
     _applyFormat();
   }
 
@@ -173,6 +181,7 @@ class AppState extends ChangeNotifier implements RemoteListener {
   final Map<String, MonthPlan> _plans;
   final List<SavingsGoal> _goals;
   final List<Category> _custom;
+  final List<Subcategory> _subcats;
   int _idSeq = 0;
 
   DateTime get now => isDemo ? DemoData.now : DateTime.now();
@@ -218,6 +227,7 @@ class AppState extends ChangeNotifier implements RemoteListener {
     _plans.clear();
     _goals.clear();
     _custom.clear();
+    _subcats.clear();
     _settingsLoaded = false;
     _currency = null;
     hideAmounts = false;
@@ -325,6 +335,14 @@ class AppState extends ChangeNotifier implements RemoteListener {
     _custom
       ..clear()
       ..addAll(categories);
+    notifyListeners();
+  }
+
+  @override
+  void onSubcategories(List<Subcategory> subcategories) {
+    _subcats
+      ..clear()
+      ..addAll(subcategories);
     notifyListeners();
   }
 
@@ -510,7 +528,7 @@ class AppState extends ChangeNotifier implements RemoteListener {
   /// Records an operation. A savings expense can optionally go to a goal
   /// ([goalId]): it is then also added to that goal, like a deposit made from
   /// the Épargne tab.
-  void addTransaction({required TxType type, required String categoryId, required int amount, required DateTime date, required bool hasTime, String note = '', String? goalId}) {
+  void addTransaction({required TxType type, required String categoryId, required int amount, required DateTime date, required bool hasTime, String note = '', String? goalId, String? subcategoryId}) {
     final cat = category(categoryId);
     final g = type == TxType.expense && cat.isSaving && goalId != null ? goal(goalId) : null;
     final t = Transaction(
@@ -524,6 +542,7 @@ class AppState extends ChangeNotifier implements RemoteListener {
       note: note.trim(),
       pendingSync: true,
       goalId: g?.id,
+      subcategoryId: _subOf(categoryId, subcategoryId),
     );
     _pinCurrency();
     _txs.add(t);
@@ -704,7 +723,7 @@ class AppState extends ChangeNotifier implements RemoteListener {
 
   /// Corrects an operation (wrong category, amount, date…). Same id, so it
   /// stays at its place in the history and replaces the stored document.
-  void updateTransaction(String id, {required TxType type, required String categoryId, required int amount, required DateTime date, required bool hasTime, String note = ''}) {
+  void updateTransaction(String id, {required TxType type, required String categoryId, required int amount, required DateTime date, required bool hasTime, String note = '', String? subcategoryId}) {
     final i = _txs.indexWhere((t) => t.id == id);
     if (i < 0) return;
     final cat = category(categoryId);
@@ -718,10 +737,86 @@ class AppState extends ChangeNotifier implements RemoteListener {
       hasTime: hasTime,
       note: note.trim(),
       pendingSync: true,
+      subcategoryId: _subOf(categoryId, subcategoryId),
     );
     _txs[i] = t;
     notifyListeners();
     _remote?.putTransaction(t);
+  }
+
+  // ---- Subcategories -------------------------------------------------------
+
+  static const maxSubcategories = 12;
+
+  /// Active subcategories of [categoryId], in creation order (archived ones too
+  /// with [withArchived], after the active ones).
+  List<Subcategory> subcategoriesOf(String categoryId, {bool withArchived = false}) => [
+    ..._subcats.where((x) => x.categoryId == categoryId && !x.archived),
+    if (withArchived) ..._subcats.where((x) => x.categoryId == categoryId && x.archived),
+  ];
+
+  Subcategory? subcategory(String? id) => id == null ? null : _subcats.where((x) => x.id == id).firstOrNull;
+
+  /// [id] if it is a subcategory of [categoryId], else null.
+  String? _subOf(String categoryId, String? id) => subcategory(id)?.categoryId == categoryId ? id : null;
+
+  int usesOfSubcategory(String id) => _txs.where((t) => t.subcategoryId == id).length;
+
+  /// Why [name] can't be used in [categoryId], or null if it can.
+  String? subcategoryNameProblem(String categoryId, String name, {String? renaming}) {
+    final l = tr;
+    final n = name.trim();
+    if (n.isEmpty) return l.errSubcategoryNameEmpty;
+    if (n.length > 24) return l.errCategoryNameLong;
+    final taken = _subcats.any((x) => x.categoryId == categoryId && x.id != renaming && x.name.toLowerCase() == n.toLowerCase());
+    if (taken) return l.errSubcategoryExists;
+    if (renaming == null && subcategoriesOf(categoryId).length >= maxSubcategories) return l.errSubcategoryLimit(maxSubcategories);
+    return null;
+  }
+
+  /// Creates a subcategory; null if [subcategoryNameProblem] objects.
+  Subcategory? addSubcategory(String categoryId, String name) {
+    if (subcategoryNameProblem(categoryId, name) != null) return null;
+    final x = Subcategory(id: _newId(), categoryId: categoryId, name: name.trim());
+    _subcats.add(x);
+    _saveSubcategories();
+    return x;
+  }
+
+  /// Renames a subcategory; its operations follow (they refer to it by id).
+  Subcategory? renameSubcategory(String id, String name) {
+    final i = _subcats.indexWhere((x) => x.id == id);
+    if (i < 0 || subcategoryNameProblem(_subcats[i].categoryId, name, renaming: id) != null) return null;
+    _subcats[i] = _subcats[i].copyWith(name: name.trim());
+    _saveSubcategories();
+    return _subcats[i];
+  }
+
+  void archiveSubcategory(String id) => _setSubArchived(id, true);
+  void restoreSubcategory(String id) => _setSubArchived(id, false);
+
+  void _setSubArchived(String id, bool archived) {
+    final i = _subcats.indexWhere((x) => x.id == id);
+    if (i < 0) return;
+    if (!archived && subcategoriesOf(_subcats[i].categoryId).length >= maxSubcategories) return;
+    _subcats[i] = _subcats[i].copyWith(archived: archived);
+    _saveSubcategories();
+  }
+
+  void _saveSubcategories() {
+    notifyListeners();
+    _remote?.putSubcategories(List.unmodifiable(_subcats));
+  }
+
+  /// How [txs] split between the subcategories of their category: amounts by
+  /// subcategory id (null: without subcategory), largest first.
+  List<(Subcategory?, int)> subcategorySplit(Iterable<Transaction> txs) {
+    final sums = <String?, int>{};
+    for (final t in txs) {
+      final id = subcategory(t.subcategoryId) == null ? null : t.subcategoryId;
+      sums[id] = (sums[id] ?? 0) + t.amount;
+    }
+    return [for (final e in sums.entries) (subcategory(e.key), e.value)]..sort((a, b) => b.$2.compareTo(a.$2));
   }
 
   /// Changes a goal; its saved total and deposits are kept.
@@ -867,7 +962,31 @@ class AppState extends ChangeNotifier implements RemoteListener {
     final sorted = byCat.entries.where((e) => e.value > 0).toList()..sort((a, b) => b.value.compareTo(a.value));
     final top = sorted.take(4).toList();
     final rest = sorted.skip(4).fold(0, (a, e) => a + e.value);
-    return [for (final e in top) Slice(_shortName(e.key), e.value / total), if (rest > 0) Slice(tr.sliceOther, rest / total)];
+    return [for (final e in top) Slice(_shortName(e.key), e.value / total, categoryId: e.key), if (rest > 0) Slice(tr.sliceOther, rest / total)];
+  }
+
+  /// Expenses recorded in the period shown by [stats].
+  Iterable<Transaction> _periodExpenses(StatsPeriod p) {
+    final today = dayOnly(now);
+    return switch (p) {
+      StatsPeriod.week => allTransactions.where((t) => t.isExpense && !dayOnly(t.date).isBefore(today.subtract(const Duration(days: 6))) && !dayOnly(t.date).isAfter(today)),
+      StatsPeriod.month => monthTransactions().where((t) => t.isExpense),
+      StatsPeriod.year => allTransactions.where((t) => t.isExpense && t.date.year == year && !t.date.isAfter(now)),
+    };
+  }
+
+  /// Subcategory breakdown of [categoryId] over the period, largest first.
+  List<(Subcategory?, int)> statsSubcategorySplit(StatsPeriod p, String categoryId) => subcategorySplit(_periodExpenses(p).where((t) => t.categoryId == categoryId));
+
+  /// Categories with at least one subcategorised expense in the period, with their spending, largest first.
+  List<(Category, int)> statsSubcategorized(StatsPeriod p) {
+    final sums = <String, int>{};
+    final tagged = <String>{};
+    for (final t in _periodExpenses(p)) {
+      sums[t.categoryId] = (sums[t.categoryId] ?? 0) + t.amount;
+      if (subcategory(t.subcategoryId) != null) tagged.add(t.categoryId);
+    }
+    return [for (final id in tagged) (category(id), sums[id]!)]..sort((a, b) => b.$2.compareTo(a.$2));
   }
 
   String _shortName(String id) => switch (id) {
@@ -1051,6 +1170,7 @@ class AppState extends ChangeNotifier implements RemoteListener {
           t.hasTime ? hhmm(d) : '',
           t.isExpense ? l.csvExpense : l.csvIncome,
           category(t.categoryId).name,
+          (subcategory(t.subcategoryId)?.name ?? '').replaceAll(';', ','),
           t.label.replaceAll(';', ','),
           _csvAmount(t.signed),
           t.note.replaceAll(';', ','),
@@ -1079,6 +1199,11 @@ class AppState extends ChangeNotifier implements RemoteListener {
       ..writeln('${l.csvStatsConsumption};${(consumption * 100).round()}%');
     for (final sl in s.slices) {
       b.writeln('${l.csvStatsShare(sl.name)};${(sl.ratio * 100).round()}%');
+    }
+    for (final (c, total) in statsSubcategorized(StatsPeriod.month)) {
+      for (final (sub, amount) in statsSubcategorySplit(StatsPeriod.month, c.id)) {
+        b.writeln('${l.csvStatsSubShare(c.name, sub?.name ?? l.subWithout)};${(amount / total * 100).round()}%');
+      }
     }
     return b.toString();
   }

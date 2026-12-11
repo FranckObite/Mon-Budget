@@ -372,7 +372,8 @@ class TransactionRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
     final c = s.category(t.categoryId);
-    final sub = t.hasTime ? '${c.name} · ${hhmm(t.date)}' : c.name;
+    // "Transport · Travail · 08:15": category, subcategory if any, time.
+    final sub = [c.name, ?s.subcategory(t.subcategoryId)?.name, if (t.hasTime) hhmm(t.date)].join(' · ');
     // Tap: details, with the option to delete the operation.
     return InkWell(
       borderRadius: BorderRadius.circular(12),

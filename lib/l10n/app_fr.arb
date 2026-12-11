@@ -309,7 +309,7 @@
       }
     }
   },
-  "csvTxHeader": "date;heure;type;categorie;libelle;montant_{code};note",
+  "csvTxHeader": "date;heure;type;categorie;sous_categorie;libelle;montant_{code};note",
   "@csvTxHeader": {
     "placeholders": {
       "code": {
@@ -1056,7 +1056,7 @@
   "noAlerts": "Aucune alerte pour le moment.",
   "unread": "Non lue",
   "exportTxTitle": "Transactions",
-  "exportTxSub": "Toutes les opérations : date, catégorie, montant, note",
+  "exportTxSub": "Toutes les opérations : date, catégorie, sous-catégorie, montant, note",
   "exportBudgetTitle": "Budget prévu / réalisé",
   "exportBudgetSub": "Plafonds, dépenses réelles et écarts par catégorie (Excel)",
   "exportStatsTitle": "Statistiques mensuelles",
@@ -1622,5 +1622,90 @@
   "txGoalNoneYet": "Vous n’avez pas encore d’objectif. Créez-en un si vous voulez, ou épargnez librement.",
   "txGoalNone": "Aucun",
   "budgetRowAddHint": "ajouter une opération dans cette catégorie",
-  "budgetRowHistoryHint": "voir les opérations de cette catégorie"
+  "budgetRowHistoryHint": "voir les opérations de cette catégorie",
+  "errSubcategoryNameEmpty": "Donnez un nom à la sous-catégorie.",
+  "errSubcategoryExists": "Cette sous-catégorie existe déjà.",
+  "errSubcategoryLimit": "{count} sous-catégories au maximum par catégorie.",
+  "@errSubcategoryLimit": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "subLabel": "Sous-catégorie",
+  "subNone": "Aucune",
+  "subNewShort": "Nouvelle",
+  "subAddLink": "Ajouter une sous-catégorie (facultatif)",
+  "subNewTitle": "Nouvelle sous-catégorie · {category}",
+  "@subNewTitle": {
+    "placeholders": {
+      "category": {
+        "type": "String"
+      }
+    }
+  },
+  "subRenameTitle": "Renommer la sous-catégorie",
+  "subNameHint": "ex. Travail, Église, Cours de violon",
+  "subAddConfirm": "Ajouter",
+  "subSheetTitle": "Sous-catégories · {category}",
+  "@subSheetTitle": {
+    "placeholders": {
+      "category": {
+        "type": "String"
+      }
+    }
+  },
+  "subSheetHelp": "Facultatives, elles détaillent où part l’argent de la catégorie. Le budget reste celui de la catégorie.",
+  "subNoneYet": "Aucune sous-catégorie pour l’instant.",
+  "subAdd": "Ajouter une sous-catégorie",
+  "subArchived": "Archivée",
+  "subArchivedSnack": "« {name} » archivée",
+  "@subArchivedSnack": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "subSectionTitle": "Sous-catégories",
+  "subSectionHelp": "Touchez une catégorie pour détailler ses opérations (ex. Transport › Travail, Église).",
+  "subCount": "{count, plural, =0{Aucune sous-catégorie} =1{1 sous-catégorie} other{{count} sous-catégories}}",
+  "@subCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "subAll": "Toutes",
+  "subWithout": "Sans sous-catégorie",
+  "subSplitTitle": "Répartition · {category}",
+  "@subSplitTitle": {
+    "placeholders": {
+      "category": {
+        "type": "String"
+      }
+    }
+  },
+  "csvStatsSubShare": "part_{category}_{subcategory}",
+  "@csvStatsSubShare": {
+    "placeholders": {
+      "category": {
+        "type": "String"
+      },
+      "subcategory": {
+        "type": "String"
+      }
+    }
+  },
+  "statsBySubcategory": "Détail par sous-catégorie",
+  "statsSubCount": "{count, plural, =1{1 sous-catégorie} other{{count} sous-catégories}}",
+  "@statsSubCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  }
 }

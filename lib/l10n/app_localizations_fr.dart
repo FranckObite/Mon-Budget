@@ -366,7 +366,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String csvTxHeader(String code) {
-    return 'date;heure;type;categorie;libelle;montant_$code;note';
+    return 'date;heure;type;categorie;sous_categorie;libelle;montant_$code;note';
   }
 
   @override
@@ -1228,7 +1228,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get exportTxSub =>
-      'Toutes les opérations : date, catégorie, montant, note';
+      'Toutes les opérations : date, catégorie, sous-catégorie, montant, note';
 
   @override
   String get exportBudgetTitle => 'Budget prévu / réalisé';
@@ -1981,4 +1981,113 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get budgetRowHistoryHint => 'voir les opérations de cette catégorie';
+
+  @override
+  String get errSubcategoryNameEmpty => 'Donnez un nom à la sous-catégorie.';
+
+  @override
+  String get errSubcategoryExists => 'Cette sous-catégorie existe déjà.';
+
+  @override
+  String errSubcategoryLimit(int count) {
+    return '$count sous-catégories au maximum par catégorie.';
+  }
+
+  @override
+  String get subLabel => 'Sous-catégorie';
+
+  @override
+  String get subNone => 'Aucune';
+
+  @override
+  String get subNewShort => 'Nouvelle';
+
+  @override
+  String get subAddLink => 'Ajouter une sous-catégorie (facultatif)';
+
+  @override
+  String subNewTitle(String category) {
+    return 'Nouvelle sous-catégorie · $category';
+  }
+
+  @override
+  String get subRenameTitle => 'Renommer la sous-catégorie';
+
+  @override
+  String get subNameHint => 'ex. Travail, Église, Cours de violon';
+
+  @override
+  String get subAddConfirm => 'Ajouter';
+
+  @override
+  String subSheetTitle(String category) {
+    return 'Sous-catégories · $category';
+  }
+
+  @override
+  String get subSheetHelp =>
+      'Facultatives, elles détaillent où part l’argent de la catégorie. Le budget reste celui de la catégorie.';
+
+  @override
+  String get subNoneYet => 'Aucune sous-catégorie pour l’instant.';
+
+  @override
+  String get subAdd => 'Ajouter une sous-catégorie';
+
+  @override
+  String get subArchived => 'Archivée';
+
+  @override
+  String subArchivedSnack(String name) {
+    return '« $name » archivée';
+  }
+
+  @override
+  String get subSectionTitle => 'Sous-catégories';
+
+  @override
+  String get subSectionHelp =>
+      'Touchez une catégorie pour détailler ses opérations (ex. Transport › Travail, Église).';
+
+  @override
+  String subCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count sous-catégories',
+      one: '1 sous-catégorie',
+      zero: 'Aucune sous-catégorie',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get subAll => 'Toutes';
+
+  @override
+  String get subWithout => 'Sans sous-catégorie';
+
+  @override
+  String subSplitTitle(String category) {
+    return 'Répartition · $category';
+  }
+
+  @override
+  String csvStatsSubShare(String category, String subcategory) {
+    return 'part_${category}_$subcategory';
+  }
+
+  @override
+  String get statsBySubcategory => 'Détail par sous-catégorie';
+
+  @override
+  String statsSubCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count sous-catégories',
+      one: '1 sous-catégorie',
+    );
+    return '$_temp0';
+  }
 }

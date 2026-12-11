@@ -671,7 +671,7 @@ abstract class AppLocalizations {
   /// No description provided for @csvTxHeader.
   ///
   /// In fr, this message translates to:
-  /// **'date;heure;type;categorie;libelle;montant_{code};note'**
+  /// **'date;heure;type;categorie;sous_categorie;libelle;montant_{code};note'**
   String csvTxHeader(String code);
 
   /// No description provided for @csvExpense.
@@ -2063,7 +2063,7 @@ abstract class AppLocalizations {
   /// No description provided for @exportTxSub.
   ///
   /// In fr, this message translates to:
-  /// **'Toutes les opérations : date, catégorie, montant, note'**
+  /// **'Toutes les opérations : date, catégorie, sous-catégorie, montant, note'**
   String get exportTxSub;
 
   /// No description provided for @exportBudgetTitle.
@@ -3271,6 +3271,162 @@ abstract class AppLocalizations {
   /// In fr, this message translates to:
   /// **'voir les opérations de cette catégorie'**
   String get budgetRowHistoryHint;
+
+  /// No description provided for @errSubcategoryNameEmpty.
+  ///
+  /// In fr, this message translates to:
+  /// **'Donnez un nom à la sous-catégorie.'**
+  String get errSubcategoryNameEmpty;
+
+  /// No description provided for @errSubcategoryExists.
+  ///
+  /// In fr, this message translates to:
+  /// **'Cette sous-catégorie existe déjà.'**
+  String get errSubcategoryExists;
+
+  /// No description provided for @errSubcategoryLimit.
+  ///
+  /// In fr, this message translates to:
+  /// **'{count} sous-catégories au maximum par catégorie.'**
+  String errSubcategoryLimit(int count);
+
+  /// No description provided for @subLabel.
+  ///
+  /// In fr, this message translates to:
+  /// **'Sous-catégorie'**
+  String get subLabel;
+
+  /// No description provided for @subNone.
+  ///
+  /// In fr, this message translates to:
+  /// **'Aucune'**
+  String get subNone;
+
+  /// No description provided for @subNewShort.
+  ///
+  /// In fr, this message translates to:
+  /// **'Nouvelle'**
+  String get subNewShort;
+
+  /// No description provided for @subAddLink.
+  ///
+  /// In fr, this message translates to:
+  /// **'Ajouter une sous-catégorie (facultatif)'**
+  String get subAddLink;
+
+  /// No description provided for @subNewTitle.
+  ///
+  /// In fr, this message translates to:
+  /// **'Nouvelle sous-catégorie · {category}'**
+  String subNewTitle(String category);
+
+  /// No description provided for @subRenameTitle.
+  ///
+  /// In fr, this message translates to:
+  /// **'Renommer la sous-catégorie'**
+  String get subRenameTitle;
+
+  /// No description provided for @subNameHint.
+  ///
+  /// In fr, this message translates to:
+  /// **'ex. Travail, Église, Cours de violon'**
+  String get subNameHint;
+
+  /// No description provided for @subAddConfirm.
+  ///
+  /// In fr, this message translates to:
+  /// **'Ajouter'**
+  String get subAddConfirm;
+
+  /// No description provided for @subSheetTitle.
+  ///
+  /// In fr, this message translates to:
+  /// **'Sous-catégories · {category}'**
+  String subSheetTitle(String category);
+
+  /// No description provided for @subSheetHelp.
+  ///
+  /// In fr, this message translates to:
+  /// **'Facultatives, elles détaillent où part l’argent de la catégorie. Le budget reste celui de la catégorie.'**
+  String get subSheetHelp;
+
+  /// No description provided for @subNoneYet.
+  ///
+  /// In fr, this message translates to:
+  /// **'Aucune sous-catégorie pour l’instant.'**
+  String get subNoneYet;
+
+  /// No description provided for @subAdd.
+  ///
+  /// In fr, this message translates to:
+  /// **'Ajouter une sous-catégorie'**
+  String get subAdd;
+
+  /// No description provided for @subArchived.
+  ///
+  /// In fr, this message translates to:
+  /// **'Archivée'**
+  String get subArchived;
+
+  /// No description provided for @subArchivedSnack.
+  ///
+  /// In fr, this message translates to:
+  /// **'« {name} » archivée'**
+  String subArchivedSnack(String name);
+
+  /// No description provided for @subSectionTitle.
+  ///
+  /// In fr, this message translates to:
+  /// **'Sous-catégories'**
+  String get subSectionTitle;
+
+  /// No description provided for @subSectionHelp.
+  ///
+  /// In fr, this message translates to:
+  /// **'Touchez une catégorie pour détailler ses opérations (ex. Transport › Travail, Église).'**
+  String get subSectionHelp;
+
+  /// No description provided for @subCount.
+  ///
+  /// In fr, this message translates to:
+  /// **'{count, plural, =0{Aucune sous-catégorie} =1{1 sous-catégorie} other{{count} sous-catégories}}'**
+  String subCount(int count);
+
+  /// No description provided for @subAll.
+  ///
+  /// In fr, this message translates to:
+  /// **'Toutes'**
+  String get subAll;
+
+  /// No description provided for @subWithout.
+  ///
+  /// In fr, this message translates to:
+  /// **'Sans sous-catégorie'**
+  String get subWithout;
+
+  /// No description provided for @subSplitTitle.
+  ///
+  /// In fr, this message translates to:
+  /// **'Répartition · {category}'**
+  String subSplitTitle(String category);
+
+  /// No description provided for @csvStatsSubShare.
+  ///
+  /// In fr, this message translates to:
+  /// **'part_{category}_{subcategory}'**
+  String csvStatsSubShare(String category, String subcategory);
+
+  /// No description provided for @statsBySubcategory.
+  ///
+  /// In fr, this message translates to:
+  /// **'Détail par sous-catégorie'**
+  String get statsBySubcategory;
+
+  /// No description provided for @statsSubCount.
+  ///
+  /// In fr, this message translates to:
+  /// **'{count, plural, =1{1 sous-catégorie} other{{count} sous-catégories}}'**
+  String statsSubCount(int count);
 }
 
 class _AppLocalizationsDelegate

@@ -18,26 +18,35 @@ abstract final class DemoData {
 
   static List<Transaction> novemberTransactions() {
     var n = 0;
-    Transaction e(int day, int h, int m, String label, String cat, int amount, {bool time = true, bool pending = false}) =>
-        Transaction(id: 'seed-${n++}', label: label, categoryId: cat, amount: amount, type: TxType.expense, date: DateTime(2026, 11, day, h, m), hasTime: time, pendingSync: pending);
+    Transaction e(int day, int h, int m, String label, String cat, int amount, {bool time = true, bool pending = false, String? sub}) => Transaction(
+      id: 'seed-${n++}',
+      label: label,
+      categoryId: cat,
+      amount: amount,
+      type: TxType.expense,
+      date: DateTime(2026, 11, day, h, m),
+      hasTime: time,
+      pendingSync: pending,
+      subcategoryId: sub,
+    );
     Transaction i(int day, String label, String cat, int amount) =>
         Transaction(id: 'seed-${n++}', label: label, categoryId: cat, amount: amount, type: TxType.income, date: DateTime(2026, 11, day, 9, 0), hasTime: false);
     return [
       e(9, 18, 42, 'Marché de Cocody', 'alim', 12500 * u, pending: true),
-      e(9, 8, 15, 'Taxi compteur', 'transport', 3000 * u),
+      e(9, 8, 15, 'Taxi compteur', 'transport', 3000 * u, sub: 'sub-travail'),
       i(8, 'Remboursement Awa', 'autrerec', 25000 * u),
       e(8, 20, 10, 'Maquis Le Baobab', 'loisirs', 8000 * u),
       e(8, 11, 0, 'Forfait internet mobile', 'comm', 10000 * u, time: false),
       e(7, 17, 30, 'Pharmacie du Plateau', 'sante', 4500 * u),
       e(7, 12, 5, 'Supermarché', 'alim', 27000 * u),
       e(6, 18, 20, 'Marché d’Adjamé', 'alim', 18000 * u),
-      e(6, 7, 50, 'Gbaka', 'transport', 1500 * u),
+      e(6, 7, 50, 'Gbaka', 'transport', 1500 * u, sub: 'sub-travail'),
       i(5, 'Prestation site web', 'presta', 75000 * u),
       e(5, 21, 0, 'Cinéma', 'loisirs', 6000 * u),
       e(4, 19, 10, 'Boutique du quartier', 'alim', 15500 * u),
       e(4, 9, 30, 'Recharge téléphone', 'comm', 8500 * u),
       e(3, 18, 0, 'Supermarché', 'alim', 29000 * u),
-      e(3, 8, 10, 'Taxi', 'transport', 5500 * u),
+      e(3, 8, 10, 'Taxi', 'transport', 5500 * u, sub: 'sub-eglise'),
       e(3, 22, 0, 'Concert', 'loisirs', 19500 * u),
       e(2, 10, 0, 'Carburant', 'transport', 6000 * u),
       e(2, 15, 0, 'Divers', 'autre', 1500 * u),
@@ -93,6 +102,12 @@ abstract final class DemoData {
   static const lastMonthSameDateSpent = 381500 * u;
   static const lastMonthSameDateTransport = 24600 * u;
   static const lastYearSameDateSpent = 4730000 * u;
+
+  /// Subcategories of the dataset: Transport split between work and church.
+  static List<Subcategory> subcategories() => [
+    const Subcategory(id: 'sub-travail', categoryId: 'transport', name: 'Travail'),
+    const Subcategory(id: 'sub-eglise', categoryId: 'transport', name: 'Église'),
+  ];
 
   static List<SavingsGoal> goals() => [
     SavingsGoal(id: 'secu', name: 'Fonds de sécurité', target: 1250000 * u, saved: 600000 * u, monthly: 50000 * u, style: 'secu'),

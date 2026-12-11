@@ -65,6 +65,7 @@ class Transaction {
     this.note = '',
     this.pendingSync = false,
     this.goalId,
+    this.subcategoryId,
   });
 
   final String id;
@@ -82,8 +83,37 @@ class Transaction {
   /// Savings goal this deposit was made to (null for any other operation).
   final String? goalId;
 
+  /// Optional finer split of the category (e.g. Transport › Travail).
+  final String? subcategoryId;
+
   bool get isExpense => type == TxType.expense;
   int get signed => isExpense ? -amount : amount;
+}
+
+/// Optional subdivision of a category, created by the user (Transport ›
+/// Travail, Église, Cours de violon…). Budgets stay per category: a
+/// subcategory only tells where the money of the category went.
+class Subcategory {
+  const Subcategory({required this.id, required this.categoryId, required this.name, this.archived = false});
+
+  final String id;
+  final String categoryId;
+  final String name;
+
+  /// Hidden from the entry form; its operations keep it in the history.
+  final bool archived;
+
+  Subcategory copyWith({String? name, bool? archived}) => Subcategory(id: id, categoryId: categoryId, name: name ?? this.name, archived: archived ?? this.archived);
+
+  Map<String, Object?> toMap() => {'id': id, 'categoryId': categoryId, 'name': name, 'archived': archived};
+
+  /// Null when the stored entry is malformed.
+  static Subcategory? fromMap(Object? m) {
+    if (m is! Map) return null;
+    final id = m['id'], cat = m['categoryId'], name = m['name'];
+    if (id is! String || cat is! String || name is! String || name.trim().isEmpty) return null;
+    return Subcategory(id: id, categoryId: cat, name: name.trim(), archived: m['archived'] == true);
+  }
 }
 
 class SavingsGoal {

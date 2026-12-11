@@ -11,6 +11,7 @@ import 'package:mon_budget/data/catalog.dart';
 import 'package:mon_budget/data/models.dart';
 import 'package:mon_budget/data/onboarding_prefs.dart';
 import 'package:mon_budget/main.dart';
+import 'package:mon_budget/screens/historique_screen.dart';
 import 'package:mon_budget/screens/ajout_screen.dart';
 import 'package:mon_budget/widgets/common.dart';
 
@@ -49,6 +50,8 @@ class FakeStore implements RemoteStore {
   void updateGoal(SavingsGoal goal) => writes.add('update-goal:${goal.name}=${Money.toMajor(goal.saved)}');
   @override
   void deleteGoal(SavingsGoal goal) => writes.add('delete-goal:${goal.name}');
+  @override
+  void putSubcategories(List<Subcategory> subcategories) => writes.add('subcategories:${subcategories.map((x) => '${x.categoryId}/${x.name}${x.archived ? '(archived)' : ''}').join(',')}');
   @override
   void putSettings(Map<String, Object?> settings) => writes.add('settings');
   @override
@@ -490,10 +493,9 @@ void main() {
       await pump(tester, Routes.home);
       await tester.tap(find.bySemanticsLabel('Ajouter une opération'));
       await tester.pumpAndSettle();
-      for (final k in ['5', '000']) {
-        await tester.tap(find.bySemanticsLabel(k == '000' ? 'Trois zéros' : k));
-        await tester.pump();
-      }
+      await tapKeys(tester, ['5', '000']);
+      await tester.ensureVisible(find.text('Enregistrer la dépense'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Enregistrer la dépense'));
       await tester.pumpAndSettle();
       expect(find.text('Dernières opérations'), findsOneWidget);
@@ -576,12 +578,11 @@ void main() {
       final s = AppState.demo()..setCurrency(Currencies.eur);
       await pumpState(tester, s, Routes.ajout);
       expect(find.bySemanticsLabel('Trois zéros'), findsNothing);
-      for (final k in ['1', '2', 'Virgule', '5', '0', '9']) {
-        await tester.tap(find.bySemanticsLabel(k));
-        await tester.pump();
-      }
+      await tapKeys(tester, ['1', '2', ',', '5', '0', '9']);
       expect(find.textContaining('12,50'), findsWidgets, reason: 'third decimal ignored');
       final before = s.expense;
+      await tester.ensureVisible(find.text('Enregistrer la dépense'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Enregistrer la dépense'));
       await tester.pumpAndSettle();
       expect(s.expense - before, 12500);
@@ -1035,7 +1036,7 @@ void main() {
       await open(tester, Routes.profil);
       await staysPut(tester, find.text('Modifier'), find.text('Préférences'));
       await open(tester, Routes.categories);
-      await staysPut(tester, find.textContaining('tontine'), find.textContaining('Catégories de base'), scrolls: false);
+      await staysPut(tester, find.textContaining('tontine'), find.text('Sous-catégories'), scrolls: false);
     });
 
     testWidgets('small phone: the header scrolls away, nothing overflows', (tester) async {
@@ -1045,4 +1046,195 @@ void main() {
       }
     });
   });
+
+  group('subcategories', () {
+    test('create, validate, rename, archive; operations keep them', () {
+      final store = FakeStore();
+      final s = newAccount(store);
+      expect(s.addSubcategory('transport', '  '), isNull);
+      final work = s.addSubcategory('transport', 'Travail')!;
+      expect(s.addSubcategory('transport', 'travail'), isNull, reason: 'same name, any case');
+      expect(s.addSubcategory('alim', 'Travail'), isNotNull, reason: 'same name in another category is fine');
+      expect(store.writes.last, startsWith('subcategories:transport/Travail'));
+      s.addTransaction(type: TxType.expense, categoryId: 'transport', amount: 3000 * u, date: s.now, hasTime: true, subcategoryId: work.id);
+      s.addTransaction(type: TxType.expense, categoryId: 'alim', amount: 2000 * u, date: s.now, hasTime: true, subcategoryId: work.id);
+      final txs = s.allTransactions;
+      expect(txs.firstWhere((t) => t.categoryId == 'transport').subcategoryId, work.id);
+      expect(txs.firstWhere((t) => t.categoryId == 'alim').subcategoryId, isNull, reason: 'a subcategory of another category is ignored');
+      expect(s.renameSubcategory(work.id, 'Boulot')!.name, 'Boulot');
+      s.archiveSubcategory(work.id);
+      expect(s.subcategoriesOf('transport'), isEmpty);
+      expect(s.subcategory(work.id)!.archived, isTrue, reason: 'kept for the history');
+      s.restoreSubcategory(work.id);
+      expect(s.subcategoriesOf('transport').single.name, 'Boulot');
+      for (var i = 0; i < AppState.maxSubcategories - 1; i++) {
+        s.addSubcategory('transport', 'S$i');
+      }
+      expect(s.addSubcategory('transport', 'Une de trop'), isNull, reason: 'limit per category');
+    });
+
+    test('the split of a category, largest first, then « sans sous-catégorie »', () {
+      final s = AppState.demo();
+      final transport = s.monthTransactions().where((t) => t.categoryId == 'transport');
+      final split = s.subcategorySplit(transport);
+      expect([for (final (x, a) in split) (x?.name, a)], [(null, 6000 * u), ('Église', 5500 * u), ('Travail', 4500 * u)]);
+    });
+
+    Future<AppState> pumpAt(WidgetTester tester, String route, {Object? arguments}) async {
+      tester.view.physicalSize = const Size(390 * 3, 844 * 3);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+      HomeShell.tab.value = 0;
+      final s = AppState.demo();
+      await tester.pumpWidget(MonBudgetApp(state: s, initialRoute: Routes.home));
+      await tester.pumpAndSettle();
+      tester.state<NavigatorState>(find.byType(Navigator)).pushNamed(route, arguments: arguments);
+      await tester.pumpAndSettle();
+      return s;
+    }
+
+    Future<void> save(WidgetTester tester) async {
+      final b = find.text('Enregistrer la dépense');
+      await tester.ensureVisible(b);
+      await tester.pumpAndSettle();
+      await tester.tap(b);
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('new operation: pick a subcategory, or create one on the fly', (tester) async {
+      final s = await pumpAt(tester, Routes.ajout);
+      expect(find.text('Ajouter une sous-catégorie (facultatif)'), findsOneWidget, reason: 'Alimentation has none yet');
+      await tester.tap(find.text('Transport'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Sous-catégorie', findRichText: true), findsWidgets);
+      await tester.tap(find.text('Église'));
+      await tester.pumpAndSettle();
+      final before = {for (final t in s.allTransactions) t.id};
+      await tapKeys(tester, ['2', '000']);
+      await save(tester);
+      final added = s.allTransactions.where((t) => !before.contains(t.id)).single;
+      expect((added.categoryId, s.subcategory(added.subcategoryId)?.name), ('transport', 'Église'));
+
+      tester.state<NavigatorState>(find.byType(Navigator)).pushNamed(Routes.ajout);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Ajouter une sous-catégorie (facultatif)'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.descendant(of: find.byType(AlertDialog), matching: find.byType(TextField)), 'Cantine');
+      await tester.tap(find.text('Ajouter'));
+      await tester.pumpAndSettle();
+      final ids = {for (final t in s.allTransactions) t.id};
+      await tapKeys(tester, ['3', '000']);
+      await save(tester);
+      final second = s.allTransactions.where((t) => !ids.contains(t.id)).single;
+      expect((second.categoryId, s.subcategory(second.subcategoryId)?.name), ('alim', 'Cantine'), reason: 'the new subcategory was selected');
+      expect(find.textContaining('Alimentation · Cantine'), findsOneWidget, reason: 'shown on the home list');
+    });
+
+    testWidgets('history of a category: breakdown and subcategory filter', (tester) async {
+      await pumpAt(tester, Routes.historique, arguments: const HistoryFilter(categoryId: 'transport'));
+      expect(find.text('Répartition · Transport'), findsOneWidget);
+      expect(find.text('Taxi compteur'), findsOneWidget);
+      await tester.tap(find.widgetWithText(PillChip, 'Église'));
+      await tester.pumpAndSettle();
+      expect(find.text('Taxi'), findsOneWidget);
+      expect(find.text('Taxi compteur'), findsNothing);
+      await tester.tap(find.widgetWithText(PillChip, 'Sans sous-catégorie'));
+      await tester.pumpAndSettle();
+      expect(find.text('Carburant'), findsOneWidget);
+      expect(find.text('Taxi'), findsNothing);
+    });
+
+    testWidgets('« Mes catégories »: tap a category to add a subcategory', (tester) async {
+      final s = await pumpAt(tester, Routes.categories);
+      final transport = find.text('Travail · Église');
+      await tester.ensureVisible(transport);
+      await tester.pumpAndSettle();
+      await tester.tap(transport);
+      await tester.pumpAndSettle();
+      expect(find.text('Sous-catégories · Transport'), findsOneWidget);
+      await tester.tap(find.text('Ajouter une sous-catégorie'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.descendant(of: find.byType(AlertDialog), matching: find.byType(TextField)), 'Cours de violon');
+      await tester.tap(find.text('Ajouter'));
+      await tester.pumpAndSettle();
+      expect(s.subcategoriesOf('transport').map((x) => x.name), ['Travail', 'Église', 'Cours de violon']);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('editing an operation keeps its subcategory and can change it', (tester) async {
+      final s = await pumpAt(tester, Routes.historique);
+      final t = s.allTransactions.firstWhere((t) => t.label == 'Taxi compteur');
+      await tester.tap(find.text('Taxi compteur'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Transport · Travail'), findsWidgets);
+      await tester.tap(find.text('Modifier l’opération'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(PillChip, 'Église'));
+      await tester.pumpAndSettle();
+      final b = find.text('Enregistrer les modifications');
+      await tester.ensureVisible(b);
+      await tester.pumpAndSettle();
+      await tester.tap(b);
+      await tester.pumpAndSettle();
+      expect(s.subcategory(s.allTransactions.firstWhere((x) => x.id == t.id).subcategoryId)?.name, 'Église');
+    });
+
+    test('CSV: a subcategory column, and the split in the statistics export', () {
+      final s = AppState.demo();
+      final lines = s.transactionsCsv().trim().split('\n');
+      expect(lines.first.split(';'), ['date', 'heure', 'type', 'categorie', 'sous_categorie', 'libelle', 'montant_${s.currency.code.toLowerCase()}', 'note']);
+      final taxi = lines.firstWhere((x) => x.contains(';Taxi compteur;')).split(';');
+      expect(taxi[3], 'Transport');
+      expect(taxi[4], 'Travail');
+      expect(lines.firstWhere((x) => x.contains(';Carburant;')).split(';')[4], '', reason: 'no subcategory');
+      expect(lines.skip(1).every((x) => x.split(';').length == 8), isTrue);
+      final stats = s.statsCsv();
+      expect(stats, contains('part_Transport_Église;34%'));
+      expect(stats, contains('part_Transport_Sans sous-catégorie;38%'));
+    });
+
+    test('statistics: split of a category over each period', () {
+      final s = AppState.demo();
+      final month = s.statsSubcategorySplit(StatsPeriod.month, 'transport');
+      expect([for (final (x, a) in month) (x?.name, a)], [(null, 6000 * u), ('Église', 5500 * u), ('Travail', 4500 * u)]);
+      expect(s.stats(StatsPeriod.month).slices.first.categoryId, 'logement');
+      expect([for (final (c, a) in s.statsSubcategorized(StatsPeriod.month)) (c.id, a)], [('transport', 16000 * u)], reason: 'even outside the top 4 of the donut');
+      for (final p in StatsPeriod.values) {
+        expect(s.statsSubcategorySplit(p, 'transport').fold(0, (a, e) => a + e.$2), greaterThanOrEqualTo(p == StatsPeriod.week ? 0 : 16000 * u));
+      }
+    });
+
+    testWidgets('statistics: tapping Transport shows its subcategories', (tester) async {
+      tester.view.physicalSize = const Size(390 * 3, 844 * 3);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+      HomeShell.tab.value = 3;
+      await tester.pumpWidget(MonBudgetApp(state: AppState.demo(), initialRoute: Routes.home));
+      await tester.pumpAndSettle();
+      expect(find.text('Détail par sous-catégorie'), findsOneWidget);
+      expect(find.text('2 sous-catégories'), findsOneWidget);
+      final slice = find.byKey(const Key('sub-split-transport'));
+      await tester.ensureVisible(slice);
+      await tester.pumpAndSettle();
+      await tester.tap(slice);
+      await tester.pumpAndSettle();
+      expect(find.text('Répartition · Transport'), findsOneWidget);
+      expect(find.text('Église'), findsOneWidget);
+      expect(find.text('Travail'), findsOneWidget);
+      expect(find.text('Sans sous-catégorie'), findsOneWidget);
+      expect(find.byKey(const Key('sub-split-alim')), findsNothing, reason: 'no subcategory, nothing to open');
+      expect(tester.takeException(), isNull);
+      HomeShell.tab.value = 0;
+    });
+  });
+}
+/// Taps keys of the « Nouvelle opération » keypad, scrolling to each first.
+Future<void> tapKeys(WidgetTester tester, List<String> keys) async {
+  for (final k in keys) {
+    final key = find.descendant(of: find.byKey(const Key('ajout-scroll')), matching: find.text(k)).last;
+    await tester.ensureVisible(key);
+    await tester.pumpAndSettle();
+    await tester.tap(key);
+    await tester.pump();
+  }
 }

@@ -87,7 +87,7 @@ class _TransactionSheet extends StatelessWidget {
                     children: [
                       Text(t.label, style: ts(16, weight: FontWeight.w700)),
                       const SizedBox(height: 2),
-                      Text('${c.name} · $when', style: ts(12, color: AppColors.muted)),
+                      Text([c.name, ?s.subcategory(t.subcategoryId)?.name, when].join(' · '), style: ts(12, color: AppColors.muted)),
                     ],
                   ),
                 ),

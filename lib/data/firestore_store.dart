@@ -15,7 +15,8 @@ import 'models.dart';
 ///   for every comparison the statistics make);
 /// * `plans/{yyyy-mm}`: monthly budget;
 /// * `goals/{id}`: savings goals;
-/// * `categories/{id}`: personal categories.
+/// * `categories/{id}`: personal categories;
+/// * `subcategories` (field of `users/{uid}`): the subcategories, as one list.
 ///
 /// Amounts are stored in units of the account's currency (`settings.currency`),
 /// e.g. 12500 for 12 500 FCFA or 12.5 for 12,50 €, and kept in memory as whole
@@ -53,7 +54,12 @@ class FirestoreStore implements RemoteStore {
       ..add(_plans.snapshots().listen((q) => l.onPlans({for (final d in q.docs) d.id: _plan(d.data())}), onError: _log))
       ..add(_goals.orderBy('createdAt').snapshots().listen((q) => l.onGoals([for (final d in q.docs) _goal(d)]), onError: _log))
       ..add(_categories.snapshots().listen((q) => l.onCategories(_categoriesOf(q.docs)), onError: _log))
-      ..add(_user.snapshots().listen((d) => l.onSettings((d.data()?['settings'] as Map?)?.cast<String, Object?>()), onError: _log));
+      ..add(
+        _user.snapshots().listen((d) {
+          l.onSettings((d.data()?['settings'] as Map?)?.cast<String, Object?>());
+          l.onSubcategories([for (final m in (d.data()?['subcategories'] as List?) ?? const []) ?Subcategory.fromMap(m)]);
+        }, onError: _log),
+      );
   }
 
   @override
@@ -121,6 +127,10 @@ class FirestoreStore implements RemoteStore {
     }, SetOptions(merge: true)),
   );
 
+  /// Kept as one list in the account document (a few short entries).
+  @override
+  void putSubcategories(List<Subcategory> subcategories) => _run(_user.set({'subcategories': [for (final x in subcategories) x.toMap()]}, SetOptions(merge: true)));
+
   @override
   void contribute(SavingsGoal goal, int amount, Transaction t) {
     final batch = _db.batch()
@@ -149,6 +159,7 @@ class FirestoreStore implements RemoteStore {
     'hasTime': t.hasTime,
     'note': t.note,
     if (t.goalId != null) 'goalId': t.goalId,
+    'subcategoryId': t.subcategoryId,
     'createdAt': FieldValue.serverTimestamp(),
   };
 
@@ -167,6 +178,7 @@ class FirestoreStore implements RemoteStore {
       note: m['note'] as String? ?? '',
       pendingSync: d.metadata.hasPendingWrites,
       goalId: m['goalId'] as String?,
+      subcategoryId: m['subcategoryId'] as String?,
     );
   }
 

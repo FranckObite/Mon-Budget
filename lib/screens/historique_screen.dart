@@ -8,6 +8,7 @@ import '../data/app_state.dart';
 import '../l10n/l10n.dart';
 import '../data/models.dart';
 import '../widgets/common.dart';
+import '../widgets/subcategory_sheet.dart';
 import 'accueil_screen.dart';
 
 enum _TypeFilter { all, expense, income }
@@ -35,6 +36,11 @@ class HistoriqueScreen extends StatefulWidget {
 class _HistoriqueScreenState extends State<HistoriqueScreen> {
   _TypeFilter _type = _TypeFilter.all;
   late String? _categoryId = widget.filter?.categoryId;
+
+  /// Subcategory filter inside the chosen category ([_withoutSub]: operations
+  /// without one); null: all.
+  String? _subFilter;
+  static const _withoutSub = '';
   String _query = '';
 
   Future<void> _pickCategory(AppState s) async {
@@ -63,7 +69,12 @@ class _HistoriqueScreenState extends State<HistoriqueScreen> {
         ),
       ),
     );
-    if (picked != null) setState(() => _categoryId = picked.isEmpty ? null : picked);
+    if (picked != null) {
+      setState(() {
+        _categoryId = picked.isEmpty ? null : picked;
+        _subFilter = null;
+      });
+    }
   }
 
   @override
@@ -80,12 +91,19 @@ class _HistoriqueScreenState extends State<HistoriqueScreen> {
       if (_type == _TypeFilter.expense && !t.isExpense) return false;
       if (_type == _TypeFilter.income && t.isExpense) return false;
       if (_categoryId != null && t.categoryId != _categoryId) return false;
+      if (_subFilter != null && (s.subcategory(t.subcategoryId)?.id ?? _withoutSub) != _subFilter) return false;
       if (q.isNotEmpty) {
-        final hay = '${t.label} ${t.note} ${s.category(t.categoryId).name}'.toLowerCase();
+        final hay = '${t.label} ${t.note} ${s.category(t.categoryId).name} ${s.subcategory(t.subcategoryId)?.name ?? ''}'.toLowerCase();
         if (!hay.contains(q)) return false;
       }
       return true;
     }).toList();
+    // Subcategories of the chosen category: filter chips and breakdown.
+    final cat = _categoryId == null ? null : s.category(_categoryId!);
+    final catTxs = cat == null ? const <Transaction>[] : monthTxs.where((t) => t.categoryId == cat.id).toList();
+    final split = s.subcategorySplit(catTxs);
+    final subs = cat == null ? const <Subcategory>[] : s.subcategoriesOf(cat.id, withArchived: true).where((x) => !x.archived || catTxs.any((t) => t.subcategoryId == x.id)).toList();
+    final showSplit = split.any((e) => e.$1 != null);
     final days = <DateTime, List<Transaction>>{};
     for (final t in txs) {
       (days[dayOnly(t.date)] ??= []).add(t);
@@ -158,6 +176,20 @@ class _HistoriqueScreenState extends State<HistoriqueScreen> {
                     ),
                   ],
                 ),
+                if (subs.isNotEmpty) ...[
+                  const SizedBox(height: 10),
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: [
+                        for (final (id, label) in [(null, l.subAll), for (final x in subs) (x.id, x.name), (_withoutSub, l.subWithout)]) ...[
+                          PillChip(label: label, height: 34, radius: 10, selected: _subFilter == id, activeColor: AppColors.teal, onTap: () => setState(() => _subFilter = id)),
+                          const SizedBox(width: 6),
+                        ],
+                      ],
+                    ),
+                  ),
+                ],
                 const SizedBox(height: 14),
                 Container(
                   padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
@@ -185,6 +217,7 @@ class _HistoriqueScreenState extends State<HistoriqueScreen> {
           body: ListView(
             padding: const EdgeInsets.fromLTRB(20, 14, 20, 32),
             children: [
+              if (showSplit && cat != null) ...[SubcategorySplitCard(category: cat, split: split, mask: s.mask), const SizedBox(height: 14)],
               if (days.isEmpty)
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 40),
@@ -232,6 +265,7 @@ class _HistoriqueScreenState extends State<HistoriqueScreen> {
   }
 }
 
+/// How the month's operations of [category] split between its subcategories.
 class _SummaryCell extends StatelessWidget {
   const _SummaryCell({required this.label, required this.value, required this.color});
   final String label;

@@ -8,7 +8,9 @@ import '../app/router.dart';
 import '../app/theme.dart';
 import '../data/app_state.dart';
 import '../l10n/l10n.dart';
+import '../data/models.dart';
 import '../widgets/common.dart';
+import '../widgets/subcategory_sheet.dart';
 
 const _sliceColors = [AppColors.navy, AppColors.ok, AppColors.warn70, Color(0xFF5D7CA6), AppColors.chartIdle];
 
@@ -23,11 +25,77 @@ class StatsScreen extends StatefulWidget {
 class _StatsScreenState extends State<StatsScreen> {
   StatsPeriod _period = StatsPeriod.month;
 
+  /// Legend line of the donut.
+  Widget _legendRow(StatsData d, int i) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 4.5),
+    child: Row(
+      children: [
+        Container(
+          width: 10,
+          height: 10,
+          decoration: BoxDecoration(color: _sliceColors[i], borderRadius: BorderRadius.circular(3)),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(
+            d.slices[i].name,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: ts(13, color: AppColors.slate),
+          ),
+        ),
+        Text(pct(d.slices[i].ratio), style: ts(13, weight: FontWeight.w700, tabular: true)),
+      ],
+    ),
+  );
+
+  /// One category with subcategories: opens its breakdown for the period.
+  Widget _subcategoryRow(BuildContext context, AppState s, StatsData d, Category c, int amount) {
+    final l = context.l10n;
+    final count = s.statsSubcategorySplit(_period, c.id).where((e) => e.$1 != null).length;
+    return Semantics(
+      button: true,
+      hint: l.subSplitTitle(c.name),
+      child: InkWell(
+        key: Key('sub-split-${c.id}'),
+        borderRadius: BorderRadius.circular(10),
+        onTap: () => showSubcategorySplitSheet(context, category: c, split: s.statsSubcategorySplit(_period, c.id), caption: d.caption),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          child: Row(
+            children: [
+              IconTile.category(c, size: 32, radius: 10, iconSize: 16),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      c.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: ts(13, weight: FontWeight.w600),
+                    ),
+                    Text(l.statsSubCount(count), style: ts(11.5, color: AppColors.muted)),
+                  ],
+                ),
+              ),
+              Text(s.maskMoney(amount), style: ts(13, weight: FontWeight.w700, tabular: true)),
+              const SizedBox(width: 4),
+              const AppIcon(AppIcons.chevronRight, size: 16, color: AppColors.muted),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
     final l = context.l10n;
     final d = s.stats(_period);
+    final subs = s.statsSubcategorized(_period);
     final solde = d.income - d.expense;
     final maxFlow = math.max(1, math.max(d.income, d.expense));
 
@@ -136,37 +204,20 @@ class _StatsScreenState extends State<StatsScreen> {
                       child: CustomPaint(size: const Size(120, 120), painter: _DonutPainter(d.slices)),
                     ),
                     const SizedBox(width: 18),
-                    Expanded(
-                      child: Column(
-                        children: [
-                          for (var i = 0; i < d.slices.length; i++)
-                            Padding(
-                              padding: const EdgeInsets.symmetric(vertical: 4.5),
-                              child: Row(
-                                children: [
-                                  Container(
-                                    width: 10,
-                                    height: 10,
-                                    decoration: BoxDecoration(color: _sliceColors[i], borderRadius: BorderRadius.circular(3)),
-                                  ),
-                                  const SizedBox(width: 8),
-                                  Expanded(
-                                    child: Text(
-                                      d.slices[i].name,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: ts(13, color: AppColors.slate),
-                                    ),
-                                  ),
-                                  Text(pct(d.slices[i].ratio), style: ts(13, weight: FontWeight.w700, tabular: true)),
-                                ],
-                              ),
-                            ),
-                        ],
-                      ),
-                    ),
+                    Expanded(child: Column(children: [for (var i = 0; i < d.slices.length; i++) _legendRow(d, i)])),
                   ],
                 ),
+              if (subs.isNotEmpty) ...[
+                const SizedBox(height: 14),
+                const Divider(height: 1, color: AppColors.hairline),
+                const SizedBox(height: 12),
+                Text(
+                  l.statsBySubcategory,
+                  style: ts(13, weight: FontWeight.w700, color: AppColors.slate),
+                ),
+                const SizedBox(height: 2),
+                for (final (c, amount) in subs) _subcategoryRow(context, s, d, c, amount),
+              ],
             ],
           ),
         ),
